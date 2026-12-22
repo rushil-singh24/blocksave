@@ -1,0 +1,27 @@
+import { demoGateway } from '@/integrations/messaging/demo'
+import type { MessagingGateway } from '@/integrations/messaging/types'
+import { routingProvider } from '@/integrations/routing/provider'
+import { db } from './db'
+import { env } from './env'
+import { closeDueDeals, type Site } from './services/deals'
+import { drainOutbox } from './services/outbox'
+
+export const site: Site = { appUrl: env.appUrl, authSecret: env.authSecret }
+export const routing = routingProvider(env.openRouteServiceApiKey)
+
+/** Klaviyo arrives in phase 5. Until then every message is simulated, even with a key present. */
+export const gateway: MessagingGateway = demoGateway(db)
+
+let running = false
+
+/** Settles deals past their cutoff, then sends whatever is waiting. */
+export async function tick() {
+  if (running) return
+  running = true
+  try {
+    closeDueDeals(db, site)
+    await drainOutbox(db, gateway, env.emailAllowlist)
+  } finally {
+    running = false
+  }
+}

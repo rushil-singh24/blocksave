@@ -26,8 +26,8 @@ const SHERBROOK = '420031408003'
 /** Past deals per area: how many days ago, how many alerted people engaged and joined, and flyers. */
 const STORY: { areaId: string; people: number; past: { daysAgo: number; engaged: number; joined: number; flyers?: number; scans?: number }[] }[] = [
   { areaId: '420031403003', people: 14, past: [{ daysAgo: 55, engaged: 8, joined: 5 }, { daysAgo: 27, engaged: 8, joined: 5 }] },
-  { areaId: SHERBROOK, people: 13, past: [{ daysAgo: 34, engaged: 7, joined: 4, flyers: 100, scans: 7 }] },
-  { areaId: '420031517003', people: 9, past: [{ daysAgo: 41, engaged: 4, joined: 3 }] },
+  { areaId: SHERBROOK, people: 13, past: [{ daysAgo: 34, engaged: 5, joined: 3, flyers: 100, scans: 7 }] },
+  { areaId: '420031517003', people: 9, past: [{ daysAgo: 41, engaged: 4, joined: 2 }] },
   { areaId: '420030703001', people: 8, past: [{ daysAgo: 55, engaged: 1, joined: 0 }, { daysAgo: 38, engaged: 1, joined: 1 }, { daysAgo: 16, engaged: 0, joined: 0 }] },
   { areaId: '420031412003', people: 7, past: [{ daysAgo: 34, engaged: 1, joined: 0 }] },
   { areaId: '420031918001', people: 6, past: [{ daysAgo: 30, engaged: 1, joined: 0, flyers: 100, scans: 4 }] },

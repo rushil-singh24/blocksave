@@ -55,8 +55,9 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
 
     let person = known
     if (!('homeownerId' in joiner)) {
+      // .test is reserved and can never receive mail, so those people are always part of a demo.
       person = tx.select().from(homeowner).where(eq(homeowner.email, joiner.email)).get() ??
-        tx.insert(homeowner).values({ name: joiner.name, email: joiner.email, address: home.address, lat: home.lat, lon: home.lon, areaId: home.areaId, signupSource: channel }).returning().get()
+        tx.insert(homeowner).values({ name: joiner.name, email: joiner.email, address: home.address, lat: home.lat, lon: home.lon, areaId: home.areaId, signupSource: channel, isSimulated: joiner.email.endsWith('.test') }).returning().get()
       if (joins.some((j) => j.homeownerId === person!.id)) return { ok: false, reason: 'duplicate' }
       if (joiner.wantsAlerts) {
         const { service } = tx.select({ service: business.service }).from(business).where(eq(business.id, d.businessId)).get()!

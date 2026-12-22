@@ -14,7 +14,12 @@ export const viewport: Viewport = { themeColor: '#00603f' }
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="pb-16">
+        {children}
+        <p className="fixed inset-x-0 bottom-0 z-50 bg-asphalt px-5 py-2 text-center text-sm text-paper print:hidden">
+          Demo mode<span className="max-sm:hidden">: people and messages are simulated</span>. <a href="/outbox" className="font-semibold underline underline-offset-2">See simulated messages</a>
+        </p>
+      </body>
     </html>
   )
 }

@@ -9,3 +9,11 @@
 | 2026-12-22 | `peak_homes` is stored on the deal | Keeps a reached price after someone cancels |
 | 2026-12-22 | The outbox row id is Klaviyo's `unique_id` | A retry can never create a second event |
 | 2026-12-22 | A local-only auth secret is built in, and refused on public addresses | A fresh clone runs with no setup, without weakening a real deployment |
+| 2026-12-22 | Customers get 70% of the savings by default, not 50% | Owner asked for bigger price steps. The formula is unchanged, and the owner can move the slider |
+| 2026-12-22 | The demo shop is near Crafton, about 25 minutes from 15217 | A shop next door saves almost no driving, so there would be nothing to discount |
+| 2026-12-22 | Response rates count one response per person per deal, only for people who were alerted | Keeps a rate from passing 100% when someone joins from a flyer |
+| 2026-12-22 | Flyer advice is judged on a day that just reaches the minimum | The email estimate cannot see homes that flyers would bring |
+| 2026-12-22 | Expected prices are blended between whole homes | Rounding let 2.4 expected homes outrank 2.6 |
+| 2026-12-22 | A joiner must be in the deal's area or within 1 mile of its center | Census boundaries can split a street down the middle |
+| 2026-12-22 | Visits are reported by the page after it loads | Email link scanners fetch pages without running them, and should not count as interest |
+| 2026-12-22 | People with a `.test` email are marked simulated | That domain is reserved and can never receive mail |

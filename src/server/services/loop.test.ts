@@ -7,6 +7,7 @@ import { estimateProvider } from '@/integrations/routing/provider'
 import { migrateDatabase, openDatabase, type Db } from '../db/client'
 import * as s from '../db/schema'
 import { seedDemo } from '../demo/seed'
+import { simulateNeighbors } from '../demo/simulate'
 import { activeJoins, closeDueDeals, currentPrice, pricesFor, publishDeal, type Deal } from './deals'
 import { getInsights, planningDate, type Business } from './insights'
 import { cancelJoin, joinDeal, type Joiner } from './joins'
@@ -156,12 +157,10 @@ describe('the loop', () => {
     const target = before.find((a) => a.areaId === SHERBROOK)!
     const d = await publish()
     await drainOutbox(db, gateway, [])
-    const alerted = db.select().from(s.dealAlert).where(eq(s.dealAlert.dealId, d.id)).all()
-    // About what the demo does: most people click and five of them join.
-    alerted.slice(0, 9).forEach(({ homeownerId }, i) => {
-      recordVisit(db, { dealId: d.id, channel: 'email', visitorId: homeownerId, homeownerId })
-      if (i < 5) joinDeal(db, site, d.id, { homeownerId }, 'email')
-    })
+    // The exact demo path: the "Simulate neighbors" button, then Dev from his email.
+    expect(simulateNeighbors(db, site, d.id)).toEqual({ joined: 4, looked: 4 })
+    recordVisit(db, { dealId: d.id, channel: 'email', visitorId: 'dev', homeownerId: 'demo-homeowner-dev' })
+    expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'email').ok).toBe(true)
     await drainOutbox(db, gateway, [])
     expect(await syncEngagement(db, gateway, estimateProvider)).toBeGreaterThan(0)
     expect(await syncEngagement(db, gateway, estimateProvider)).toBe(0)

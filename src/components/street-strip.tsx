@@ -62,8 +62,10 @@ export function StreetStrip({ prices, homesJoined, peakHomes = homesJoined }: St
       <div className="grid px-7 pt-2 text-center text-sm tabular-nums" style={{ gridTemplateColumns: `repeat(${spots}, minmax(0, 1fr))` }}>
         {prices.map((p, i) => {
           const drops = i === 0 || p.priceCents < prices[i - 1]!.priceCents
+          // Long streets on a phone have room for the first, current and last price only.
+          const crowded = spots > 6 && p.homes !== level && !((p.homes === 1 || p.homes === spots) && Math.abs(p.homes - level) > 1)
           return (
-            <span key={p.homes} className={p.homes === level ? 'font-bold' : 'text-slate'}>
+            <span key={p.homes} className={`${p.homes === level ? 'font-bold' : 'text-slate'} ${crowded ? 'max-sm:invisible' : ''}`}>
               {drops ? money(p.priceCents) : ''}
             </span>
           )
