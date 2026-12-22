@@ -16,7 +16,10 @@
     "lint": "eslint .",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts"
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "areas:build": "tsx scripts/build-areas.ts",
+    "setup": "pnpm db:migrate && pnpm db:seed"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

@@ -74,6 +74,7 @@ export const area = sqliteTable('area', {
 
 export const geocodeCache = sqliteTable('geocode_cache', {
   query: text('query').primaryKey(),
+  matchedAddress: text('matched_address').notNull(),
   lat: real('lat').notNull(),
   lon: real('lon').notNull(),
   areaId: text('area_id').notNull(),
@@ -187,6 +188,12 @@ export const dealJoin = sqliteTable('deal_join', {
   homeownerId: text('homeowner_id').notNull().references(() => homeowner.id),
   /** Normalized address, so two people in one home cannot book twice. */
   homeKey: text('home_key').notNull(),
+  /** Where the crew goes. Kept here so a join never edits someone's saved profile. */
+  name: text('name').notNull(),
+  address: text('address').notNull(),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  wantsUpdates: flag('wants_updates'),
   channel: text('channel', { enum: CHANNELS }).notNull(),
   cancelledAt: time('cancelled_at'),
   servedAt: time('served_at'),
@@ -255,3 +262,15 @@ export const syncCursor = sqliteTable('sync_cursor', {
   since: time('since').notNull(),
   syncedAt: time('synced_at').notNull(),
 })
+
+/** Where each area stood at the last sync, so the screen can say what changed and why. */
+export const rankSnapshot = sqliteTable('rank_snapshot', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  businessId: text('business_id').notNull().references(() => business.id, { onDelete: 'cascade' }),
+  areaId: text('area_id').notNull().references(() => area.id),
+  rank: integer('rank').notNull(),
+  engaged: integer('engaged').notNull(),
+  joined: integer('joined').notNull(),
+  flyerScans: integer('flyer_scans').notNull(),
+  takenAt: time('taken_at').notNull(),
+}, (t) => [index('rank_snapshot_latest').on(t.businessId, t.takenAt)])

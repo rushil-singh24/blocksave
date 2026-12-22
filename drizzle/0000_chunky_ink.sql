@@ -96,6 +96,11 @@ CREATE TABLE `deal_join` (
 	`deal_id` text NOT NULL,
 	`homeowner_id` text NOT NULL,
 	`home_key` text NOT NULL,
+	`name` text NOT NULL,
+	`address` text NOT NULL,
+	`lat` real NOT NULL,
+	`lon` real NOT NULL,
+	`wants_updates` integer DEFAULT false NOT NULL,
 	`channel` text NOT NULL,
 	`cancelled_at` integer,
 	`served_at` integer,
@@ -150,6 +155,7 @@ CREATE UNIQUE INDEX `flyer_batch_code_unique` ON `flyer_batch` (`code`);--> stat
 CREATE UNIQUE INDEX `one_flyer_code_per_deal_area` ON `flyer_batch` (`deal_id`,`area_id`);--> statement-breakpoint
 CREATE TABLE `geocode_cache` (
 	`query` text PRIMARY KEY NOT NULL,
+	`matched_address` text NOT NULL,
 	`lat` real NOT NULL,
 	`lon` real NOT NULL,
 	`area_id` text NOT NULL,
@@ -203,6 +209,20 @@ CREATE TABLE `outbox` (
 );
 --> statement-breakpoint
 CREATE INDEX `outbox_due` ON `outbox` (`status`,`next_attempt_at`);--> statement-breakpoint
+CREATE TABLE `rank_snapshot` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`business_id` text NOT NULL,
+	`area_id` text NOT NULL,
+	`rank` integer NOT NULL,
+	`engaged` integer NOT NULL,
+	`joined` integer NOT NULL,
+	`flyer_scans` integer NOT NULL,
+	`taken_at` integer NOT NULL,
+	FOREIGN KEY (`business_id`) REFERENCES `business`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`area_id`) REFERENCES `area`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `rank_snapshot_latest` ON `rank_snapshot` (`business_id`,`taken_at`);--> statement-breakpoint
 CREATE TABLE `session` (
 	`id` text PRIMARY KEY NOT NULL,
 	`token` text NOT NULL,

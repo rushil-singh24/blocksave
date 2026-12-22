@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { assertMove, canMove, stateAtCutoff, type DealState } from './deal-state'
 import { estimateDriveMinutes, milesBetween, type Point } from './geo'
-import { rankAreas, smoothedRate, type AreaResponse, type BusinessCosts } from './ranking'
+import { dayProfitCents, rankAreas, smoothedRate, type AreaResponse, type BusinessCosts } from './ranking'
 import { arrivalTimes, planRoute, routeMinutes } from './route'
 
 const costs: BusinessCosts = {
@@ -22,6 +22,10 @@ describe('ranking', () => {
     const before = rankAreas([area('a', { engaged: 6, joined: 3 }), area('b', { engaged: 5, joined: 2 })], costs)
     const after = rankAreas([area('a', { engaged: 6, joined: 3 }), area('b', { engaged: 14, joined: 9 })], costs)
     expect([before[0]!.areaId, after[0]!.areaId]).toEqual(['a', 'b'])
+  })
+  it('earns smoothly as expected homes grow, with no jumps from rounding', () => {
+    const at = (homes: number) => dayProfitCents(homes, area('x'), costs)
+    for (let homes = 0.5; homes < 8; homes += 0.05) expect(Math.abs(at(homes + 0.05) - at(homes))).toBeLessThan(700)
   })
   it('never expects more homes than a crew can serve or than can be alerted', () => {
     expect(byId([area('big', { eligible: 500, engaged: 20, joined: 20 })]).big!.expectedHomes).toBe(8)

@@ -69,7 +69,11 @@ const pricingFor = (area: AreaResponse, costs: BusinessCosts): PricingInput => (
 /** What a day earns after crew time. `homes` may be fractional, because it can be an expectation. */
 export function dayProfitCents(homes: number, area: AreaResponse, costs: BusinessCosts): number {
   const perMinute = costs.crewCostPerHourCents / 60
-  const price = priceCents(Math.max(1, Math.round(homes)), pricingFor(area, costs))
+  const pricing = pricingFor(area, costs)
+  const level = Math.max(1, homes)
+  const low = priceCents(Math.floor(level), pricing)
+  // Blend between whole homes. Rounding would let 2.4 homes outrank 2.6 by keeping a higher price.
+  const price = low + (priceCents(Math.ceil(level), pricing) - low) * (level % 1)
   const routeMinutes = area.roundTripMinutes + Math.max(0, homes - 1) * area.hopMinutes
   return Math.round(homes * (price - perMinute * costs.minutesPerJob) - perMinute * routeMinutes)
 }

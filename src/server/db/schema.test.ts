@@ -20,7 +20,7 @@ beforeEach(() => {
   db.insert(s.homeowner).values({ id: 'h', name: 'Dev', address: '1 Test St', lat: 40.4, lon: -79.9, areaId: 'a', signupSource: 'link' }).run()
 })
 
-const join = (id: string) => db.insert(s.dealJoin).values({ id, dealId: 'd', homeownerId: 'h', homeKey: '1 test st', channel: 'link' }).run()
+const join = (id: string) => db.insert(s.dealJoin).values({ id, dealId: 'd', homeownerId: 'h', homeKey: '1 test st', name: 'Dev', address: '1 Test St', lat: 40.4, lon: -79.9, channel: 'link' }).run()
 
 describe('schema', () => {
   it('allows one active join per home, and rejoining after a cancellation', () => {
