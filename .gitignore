@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+.DS_Store
+test-results/
+playwright-report/
+data/
+*.tsbuildinfo
+next-env.d.ts
+.gstack/

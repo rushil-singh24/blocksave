@@ -1,0 +1,5 @@
+allowBuilds:
+  better-sqlite3: false # ships prebuilt binaries; no compiler needed
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
