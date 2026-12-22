@@ -22,3 +22,13 @@
 | 2026-12-22 | Counts under 5 are removed on the server | The browser never receives them, so they cannot be read from the page source |
 | 2026-12-22 | Map tiles come from OpenFreeMap, with a plain fallback | Free and keyless. Its credit line must stay visible, including in the video |
 | 2026-12-22 | MapLibre's worker is served from the installed package | The bundler does not find it, and this keeps versions matched |
+| 2026-12-22 | Engagement is read as one event stream and sorted in the app | Klaviyo's Get Events endpoint cannot filter by a custom metric |
+| 2026-12-22 | A simulated person's `Crew Nearby` event counts as a received email | They have no inbox, so Klaviyo's own `Received Email` never fires for them. Real people count only when the email is delivered |
+| 2026-12-22 | Emails are written once and filled with either Klaviyo tags or real values | The preview in the app cannot drift from the email in Klaviyo |
+| 2026-12-22 | Conditions in emails wrap whole elements | Klaviyo rewrites HTML on save, which breaks a condition placed inside a tag |
+| 2026-12-22 | Templates carry a fingerprint, and setup also updates the copy inside each flow | Klaviyo changes stored HTML, and a flow sends its own copy of the template |
+| 2026-12-22 | Booking events go to Klaviyo for everyone, with `email_ok` deciding who is emailed | Results stay complete, and only people who ticked the box get mail |
+| 2026-12-22 | A person's events wait until their consent is recorded, and consent older than an hour is dropped | A flow skips people who are not subscribed yet, and a late subscribe could undo an unsubscribe |
+| 2026-12-22 | Events for deals this database does not know are ignored | Klaviyo keeps old rehearsals after a local reset |
+| 2026-12-22 | Only a first name goes to Klaviyo | Nothing there needs a surname or an address |
+| 2026-12-22 | The list uses single opt-in | The consent box on our page is the opt-in, and its wording and time are stored |

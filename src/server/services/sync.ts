@@ -1,29 +1,34 @@
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, gte, inArray } from 'drizzle-orm'
 import type { MessagingGateway } from '@/integrations/messaging/types'
 import type { RoutingProvider } from '@/integrations/routing/provider'
 import type { Db } from '../db/client'
-import { business, deal, engagement, homeowner, rankSnapshot, syncCursor } from '../db/schema'
+import { business, consent, deal, engagement, homeowner, rankSnapshot, syncCursor } from '../db/schema'
 import { getInsights } from './insights'
 
 const CURSOR = 'engagement'
-/** Events can arrive slightly out of order, so each run looks back a little. Repeats are ignored by id. */
-const OVERLAP_MS = 5 * 60_000
+/** An event keeps the time it happened, even if an outage delayed it, so each run looks back a day. Repeats are ignored by id. */
+const OVERLAP_MS = 24 * 60 * 60_000
 
 /** Reads engagement back and stores it by area and deal. Returns how many events were new. */
 export async function syncEngagement(db: Db, gateway: MessagingGateway, provider: RoutingProvider, now = new Date()): Promise<number> {
   const cursor = db.select().from(syncCursor).where(eq(syncCursor.metric, CURSOR)).get()
   const since = cursor ? new Date(cursor.since.getTime() - OVERLAP_MS) : new Date(0)
-  const [events, fatigued] = await Promise.all([gateway.readEngagement(since), gateway.readFatigued()])
+  const [events, { fatigued, engaged }, optedOut] = await Promise.all([gateway.readEngagement(since), gateway.readSegments(), gateway.readOptedOut()])
 
   const areaOf = new Map(db.select({ id: homeowner.id, areaId: homeowner.areaId }).from(homeowner).all().map((p) => [p.id, p.areaId]))
   const deals = new Set(db.select({ id: deal.id }).from(deal).all().map((d) => d.id))
   const seen = new Set(db.select({ id: engagement.klaviyoEventId }).from(engagement).all().map((e) => e.id))
-  const fresh = events.filter((e) => areaOf.has(e.homeownerId) && !seen.has(e.id))
+  // Klaviyo keeps activity from before a local reset. Deals this database does not know are not its history.
+  const fresh = events.filter((e) => areaOf.has(e.homeownerId) && !seen.has(e.id) && (!e.dealId || deals.has(e.dealId)))
 
   // Remember where everything stood before this news, so the screen can explain what moved.
   const standings = fresh.length
     ? await Promise.all(db.select().from(business).all().map(async (b) => ({ businessId: b.id, areas: (await getInsights(db, provider, b, now)).areas })))
     : []
+
+  // Someone who has just agreed again may still look unsubscribed until Klaviyo catches up.
+  const justAgreed = new Set(db.select({ id: consent.homeownerId }).from(consent).where(and(eq(consent.granted, true), gte(consent.createdAt, new Date(now.getTime() - 60 * 60_000)))).all().map((c) => c.id))
+  const leaving = db.select({ id: homeowner.id }).from(homeowner).where(eq(homeowner.alertsOn, true)).all().filter((p) => optedOut.has(p.id) && !justAgreed.has(p.id)).map((p) => p.id)
 
   db.transaction((tx) => {
     for (const { businessId, areas } of standings) {
@@ -32,11 +37,16 @@ export async function syncEngagement(db: Db, gateway: MessagingGateway, provider
     for (const e of fresh) {
       tx.insert(engagement).values({
         klaviyoEventId: e.id, kind: e.kind, homeownerId: e.homeownerId, areaId: areaOf.get(e.homeownerId)!,
-        dealId: e.dealId && deals.has(e.dealId) ? e.dealId : null, channel: e.channel, occurredAt: e.occurredAt,
+        dealId: e.dealId, channel: e.channel, occurredAt: e.occurredAt,
       }).onConflictDoNothing().run()
     }
-    tx.update(homeowner).set({ isFatigued: false }).run()
+    tx.update(homeowner).set({ isFatigued: false, isEngaged: false }).run()
     if (fatigued.size) tx.update(homeowner).set({ isFatigued: true }).where(inArray(homeowner.id, [...fatigued])).run()
+    if (engaged.size) tx.update(homeowner).set({ isEngaged: true }).where(inArray(homeowner.id, [...engaged])).run()
+    if (leaving.length) {
+      tx.update(homeowner).set({ alertsOn: false }).where(inArray(homeowner.id, leaving)).run()
+      tx.insert(consent).values(leaving.map((homeownerId) => ({ homeownerId, granted: false, textVersion: 'unsubscribe-link', source: 'klaviyo', createdAt: now }))).run()
+    }
     tx.insert(syncCursor).values({ metric: CURSOR, since: now, syncedAt: now }).onConflictDoUpdate({ target: syncCursor.metric, set: { since: now, syncedAt: now } }).run()
   }, { behavior: 'immediate' })
   return fresh.length

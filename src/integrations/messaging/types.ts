@@ -11,16 +11,27 @@ export const METRICS = {
 
 export type Metric = (typeof METRICS)[keyof typeof METRICS]
 
-/** Metrics that start an email flow. The allowlist guards these. */
-export const EMAIL_METRICS: readonly Metric[] = [
-  METRICS.crewNearby, METRICS.dealJoined, METRICS.priceDropped, METRICS.dealConfirmed, METRICS.dealNotFilled,
-]
+/** Not a Klaviyo metric. It holds a consent request in the outbox, ahead of that person's events. */
+export const SUBSCRIBE = 'Subscribe'
+
+export interface Person {
+  /** Our homeowner id, which is the Klaviyo external_id. */
+  id: string
+  name: string
+  email: string | null
+  areaId: string
+  areaLabel: string
+  services: string[]
+  signupSource: string
+  isSimulated: boolean
+}
 
 export interface OutgoingEvent {
   /** Sent as Klaviyo's unique_id, so a retry never creates a second event. */
   id: string
   metric: Metric
-  person: { id: string; email: string | null; areaId: string; isSimulated: boolean }
+  person: Person
+  dealId: string | null
   properties: Record<string, unknown>
   occurredAt: Date
 }
@@ -42,9 +53,23 @@ export interface MessagingGateway {
   send(event: OutgoingEvent): Promise<void>
   /** Events at or after `since`, in any order. The caller removes repeats by id. */
   readEngagement(since: Date): Promise<EngagementEvent[]>
-  /** Homeowners who keep getting alerts and never click. */
-  readFatigued(): Promise<Set<string>>
+  /** Members of the two segments that change who is alerted and what the owner sees. */
+  readSegments(): Promise<{ fatigued: Set<string>; engaged: Set<string> }>
+  /** Real people who have unsubscribed through an email since they signed up. */
+  readOptedOut(): Promise<Set<string>>
+  /** Call only for someone who has just ticked the consent box. It clears earlier unsubscribes. */
+  subscribe(person: Person): Promise<void>
+  unsubscribe(person: Person): Promise<void>
 }
+
+/** The address is not on EMAIL_ALLOWLIST. Never retried. */
+export class NotAllowed extends Error {
+  constructor() {
+    super('Address is not on EMAIL_ALLOWLIST')
+  }
+}
+
+export const isAllowed = (email: string, allowlist: readonly string[]) => allowlist.includes(email.trim().toLowerCase())
 
 /** Worth trying again later: rate limits, timeouts and server errors. */
 export class RetryLater extends Error {

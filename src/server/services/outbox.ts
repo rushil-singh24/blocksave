@@ -1,19 +1,21 @@
-import { and, asc, eq, inArray, lte } from 'drizzle-orm'
-import { EMAIL_METRICS, RetryLater, type MessagingGateway, type Metric } from '@/integrations/messaging/types'
+import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
+import { NotAllowed, RetryLater, SUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
-import { homeowner, outbox } from '../db/schema'
+import { area, homeowner, homeownerService, outbox } from '../db/schema'
 
 const LEASE_MS = 60_000
 /** With 30-minute waits, this covers an outage of most of a day. */
 const MAX_ATTEMPTS = 40
 const BATCH = 25
+/** Subscribing clears earlier unsubscribes, so an old request is dropped instead of retried. */
+const SUBSCRIBE_WITHIN_MS = 60 * 60_000
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export interface NewEvent {
   /** Built from what happened, never random, so writing it twice is harmless. */
   id: string
-  metric: Metric
+  metric: Metric | typeof SUBSCRIBE
   homeownerId: string
   dealId?: string
   properties: Record<string, unknown>
@@ -23,18 +25,27 @@ export function enqueue(tx: Tx | Db, events: NewEvent[], now = new Date()) {
   if (events.length) tx.insert(outbox).values(events.map((e) => ({ ...e, occurredAt: now, nextAttemptAt: now }))).onConflictDoNothing().run()
 }
 
-export const isAllowed = (email: string, allowlist: readonly string[]) => allowlist.includes(email.trim().toLowerCase())
-
 export const backoffMs = (attempt: number) => Math.min(30 * 60_000, 2_000 * 2 ** (attempt - 1))
 
+export function personFor(db: Db, row: typeof homeowner.$inferSelect): Person {
+  return {
+    id: row.id, name: row.name, email: row.email, areaId: row.areaId, signupSource: row.signupSource, isSimulated: row.isSimulated,
+    areaLabel: db.select({ label: area.label }).from(area).where(eq(area.id, row.areaId)).get()?.label ?? '',
+    services: db.select().from(homeownerService).where(eq(homeownerService.homeownerId, row.id)).all().map((s) => s.service),
+  }
+}
+
+/** A flow drops people who are not subscribed yet, so someone's events wait until their consent has gone through. */
+const consentIsSettled = or(eq(outbox.metric, SUBSCRIBE), sql`not exists (select 1 from outbox as waiting where waiting.homeowner_id = ${outbox.homeownerId} and waiting.metric = ${SUBSCRIBE} and waiting.status in ('pending', 'sending'))`)
+
 /** Sends everything that is due. A failure delays that event and never reaches the person who joined. */
-export async function drainOutbox(db: Db, gateway: MessagingGateway, allowlist: readonly string[], now = () => new Date()) {
+export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () => new Date()) {
   const result = { sent: 0, blocked: 0, retrying: 0, failed: 0 }
   for (;;) {
     // Claim a batch. If this process dies, the lease runs out and the rows are picked up again.
     const batch = db.transaction((tx) => {
       const due = tx.select({ event: outbox, person: homeowner }).from(outbox).innerJoin(homeowner, eq(outbox.homeownerId, homeowner.id))
-        .where(and(inArray(outbox.status, ['pending', 'sending']), lte(outbox.nextAttemptAt, now()))).orderBy(asc(outbox.occurredAt)).limit(BATCH).all()
+        .where(and(inArray(outbox.status, ['pending', 'sending']), lte(outbox.nextAttemptAt, now()), consentIsSettled)).orderBy(asc(outbox.occurredAt)).limit(BATCH).all()
       if (due.length) {
         tx.update(outbox).set({ status: 'sending', nextAttemptAt: new Date(now().getTime() + LEASE_MS) }).where(inArray(outbox.id, due.map((d) => d.event.id))).run()
       }
@@ -42,22 +53,22 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, allowlist: 
     }, { behavior: 'immediate' })
     if (!batch.length) return result
 
-    for (const { event, person } of batch) {
+    await Promise.all(batch.map(async ({ event, person }) => {
       const save = (values: Partial<typeof outbox.$inferInsert>) => db.update(outbox).set(values).where(eq(outbox.id, event.id)).run()
-      const metric = event.metric as Metric
-      if (gateway.mode === 'live' && person.email && EMAIL_METRICS.includes(metric) && !isAllowed(person.email, allowlist)) {
-        save({ status: 'blocked', lastError: 'Address is not on EMAIL_ALLOWLIST' })
-        result.blocked++
-        continue
-      }
       const attempts = event.attempts + 1
       try {
-        await gateway.send({ id: event.id, metric, person, properties: event.properties, occurredAt: event.occurredAt })
+        const recipient = personFor(db, person)
+        if (event.metric !== SUBSCRIBE) await gateway.send({ id: event.id, metric: event.metric as Metric, person: recipient, dealId: event.dealId, properties: event.properties, occurredAt: event.occurredAt })
+        else if (now().getTime() - event.occurredAt.getTime() > SUBSCRIBE_WITHIN_MS) throw new Error('Too late to act on this consent. Ask the person again.')
+        else await gateway.subscribe(recipient)
         save({ status: 'sent', attempts, sentAt: now(), lastError: null })
         result.sent++
       } catch (error) {
         const lastError = error instanceof Error ? error.message.slice(0, 300) : 'Unknown error'
-        if (error instanceof RetryLater && attempts < MAX_ATTEMPTS) {
+        if (error instanceof NotAllowed) {
+          save({ status: 'blocked', attempts, lastError })
+          result.blocked++
+        } else if (error instanceof RetryLater && attempts < MAX_ATTEMPTS) {
           save({ status: 'pending', attempts, lastError, nextAttemptAt: new Date(now().getTime() + Math.max(backoffMs(attempts), error.afterMs ?? 0)) })
           result.retrying++
         } else {
@@ -65,6 +76,6 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, allowlist: 
           result.failed++
         }
       }
-    }
+    }))
   }
 }

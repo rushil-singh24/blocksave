@@ -19,6 +19,8 @@ export interface AreaInsight extends RankedArea {
   boundary: unknown
   isEstimate: boolean
   joins: number
+  /** Clicked or joined in the last 90 days, from the Klaviyo segment. */
+  lately: number
   hasSmallCount: boolean
   /** Places moved since the last sync that brought news. Positive is up. */
   moved: number
@@ -59,6 +61,7 @@ async function areaResponses(db: Db, provider: RoutingProvider, shop: Business, 
   const tally = (rows: { areaId: string; n: number }[]) => new Map(rows.map((r) => [r.areaId, r.n]))
 
   const signedUp = tally(db.select({ areaId: homeowner.areaId, n: count() }).from(homeowner).where(eq(homeowner.alertsOn, true)).groupBy(homeowner.areaId).all())
+  const lately = tally(db.select({ areaId: homeowner.areaId, n: count() }).from(homeowner).where(and(eq(homeowner.alertsOn, true), eq(homeowner.isEngaged, true))).groupBy(homeowner.areaId).all())
   const joins = tally(db.select({ areaId: deal.areaId, n: count() }).from(dealJoin).innerJoin(deal, eq(deal.id, dealJoin.dealId)).where(isNull(dealJoin.cancelledAt)).groupBy(deal.areaId).all())
   const scans = tally(db.select({ areaId: visit.areaId, n: count() }).from(visit).where(eq(visit.channel, 'flyer')).groupBy(visit.areaId).all())
   const flyers = tally(db.select({ areaId: flyerBatch.areaId, n: sql<number>`sum(${flyerBatch.handedOut})` }).from(flyerBatch).groupBy(flyerBatch.areaId).all())
@@ -90,7 +93,7 @@ async function areaResponses(db: Db, provider: RoutingProvider, shop: Business, 
         joined: here.filter((p) => p.kinds.has('joined')).length,
         flyersHandedOut: flyers.get(a.id) ?? 0, flyerScans: scans.get(a.id) ?? 0,
       }
-      return { response, homes: a.homes, center: { lat: a.lat, lon: a.lon }, boundary: a.boundary, isEstimate: drive.isEstimate, joins: joins.get(a.id) ?? 0 }
+      return { response, homes: a.homes, center: { lat: a.lat, lon: a.lon }, boundary: a.boundary, isEstimate: drive.isEstimate, joins: joins.get(a.id) ?? 0, lately: lately.get(a.id) ?? 0 }
     }),
   )
 }
@@ -120,9 +123,9 @@ export async function getInsights(db: Db, provider: RoutingProvider, shop: Busin
     planningDate: date,
     syncedAt: db.select({ at: syncCursor.syncedAt }).from(syncCursor).orderBy(desc(syncCursor.syncedAt)).get()?.at ?? null,
     areas: ranked.map((a) => {
-      const { homes, center, boundary, isEstimate, joins } = extra.get(a.areaId)!
+      const { homes, center, boundary, isEstimate, joins, lately } = extra.get(a.areaId)!
       const old = before.get(a.areaId)
-      return { ...a, homes, center, boundary, isEstimate, joins, hasSmallCount: a.signedUp < PRIVACY_FLOOR, moved: old ? old.rank - a.rank : 0, change: describeChange(a, old) }
+      return { ...a, homes, center, boundary, isEstimate, joins, lately, hasSmallCount: a.signedUp < PRIVACY_FLOOR, moved: old ? old.rank - a.rank : 0, change: describeChange(a, old) }
     }),
   }
 }

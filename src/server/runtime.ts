@@ -1,3 +1,5 @@
+import { klaviyoClient } from '@/integrations/klaviyo/client'
+import { klaviyoGateway } from '@/integrations/klaviyo/gateway'
 import { demoGateway } from '@/integrations/messaging/demo'
 import type { MessagingGateway } from '@/integrations/messaging/types'
 import { routingProvider } from '@/integrations/routing/provider'
@@ -9,8 +11,8 @@ import { drainOutbox } from './services/outbox'
 export const site: Site = { appUrl: env.appUrl, authSecret: env.authSecret }
 export const routing = routingProvider(env.openRouteServiceApiKey)
 
-/** Klaviyo arrives in phase 5. Until then every message is simulated, even with a key present. */
-export const gateway: MessagingGateway = demoGateway(db)
+/** With a key, messages go to Klaviyo. Without one, everything is simulated on this machine. */
+export const gateway: MessagingGateway = env.klaviyoApiKey ? klaviyoGateway(klaviyoClient(env.klaviyoApiKey), env.emailAllowlist) : demoGateway(db)
 
 let running = false
 
@@ -20,7 +22,7 @@ export async function tick() {
   running = true
   try {
     closeDueDeals(db, site)
-    await drainOutbox(db, gateway, env.emailAllowlist)
+    await drainOutbox(db, gateway)
   } finally {
     running = false
   }

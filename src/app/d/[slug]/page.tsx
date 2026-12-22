@@ -11,7 +11,7 @@ import { showDate, showTime } from '@/domain/dates'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
 import { activeJoins, currentPrice, pricesFor } from '@/server/services/deals'
-import { ALERT_CONSENT, UPDATES_TEXT } from '@/server/services/joins'
+import { ALERT_CONSENT, UPDATES_CONSENT } from '@/server/services/joins'
 import { readLinkToken } from '@/server/services/links'
 import { flyerFor } from '@/server/services/visits'
 import { JoinForm } from './join-form'
@@ -75,7 +75,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
             : joined ? <Notice><strong>You are on this block.</strong> Share this page with a neighbor to bring the price down for everyone.</Notice>
             : spots <= 0 ? <Notice>This block is full.</Notice>
             : <JoinForm slug={deal.slug} via={homeownerId ? 'email' : flyer ? 'flyer' : 'link'} token={homeownerId ? h : null} code={flyer ? c : null} isKnown={homeownerId !== null}
-                joinPriceCents={currentPrice(prices, Math.max(deal.peakHomes, joins.length + 1))} updatesText={UPDATES_TEXT} alertsText={ALERT_CONSENT.text} />}
+                joinPriceCents={currentPrice(prices, Math.max(deal.peakHomes, joins.length + 1))} updatesText={UPDATES_CONSENT.text} alertsText={ALERT_CONSENT.text} />}
         </div>
       </main>
     </>

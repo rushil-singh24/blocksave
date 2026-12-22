@@ -13,9 +13,16 @@ import { syncEngagement } from '@/server/services/sync'
 
 export async function syncAction() {
   await requireBusiness()
-  await tick()
-  await syncEngagement(db, gateway, routing)
+  let failed = false
+  try {
+    await tick()
+    await syncEngagement(db, gateway, routing)
+  } catch (error) {
+    console.error('Sync failed:', error instanceof Error ? error.message : error)
+    failed = true
+  }
   revalidatePath('/business')
+  redirect(failed ? '/business?sync=failed' : '/business')
 }
 
 export type PublishState = { errors: Partial<Record<string, string[]>> } | null

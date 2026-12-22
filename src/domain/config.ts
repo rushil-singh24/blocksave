@@ -32,6 +32,7 @@ export const DRIVING = {
 } as const
 
 export const ALERT_FATIGUE = { received: 3, days: 60 } as const
+export const ENGAGED_DAYS = 90
 export const PAPER = { flyersPerHome: 0.5, step: 25 } as const
 /** A joiner can be this far from the middle of the deal's area. */
 export const MAX_JOIN_MILES = 1

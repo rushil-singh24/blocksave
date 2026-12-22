@@ -128,6 +128,8 @@ export const homeowner = sqliteTable('homeowner', {
   pausedUntil: time('paused_until'),
   /** Mirrors the Klaviyo "Alert fatigue" segment. */
   isFatigued: flag('is_fatigued'),
+  /** Mirrors the Klaviyo "Engaged neighbors" segment. */
+  isEngaged: flag('is_engaged'),
   klaviyoProfileId: text('klaviyo_profile_id'),
   isSimulated: flag('is_simulated'),
   createdAt: createdAt(),

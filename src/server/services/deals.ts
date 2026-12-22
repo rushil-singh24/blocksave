@@ -33,6 +33,7 @@ export const dealInput = z.object({
   .refine((d) => d.cutoffDate >= localDate(new Date()), { path: ['cutoffDate'], message: 'Must be today or later' })
 
 export type DealInput = z.output<typeof dealInput>
+const serviceLabel = (service: string) => service.replaceAll('-', ' ')
 export const CUTOFF_TIME = '20:00'
 export const defaultCutoff = (serviceDate: string) => addDays(serviceDate, -2)
 
@@ -52,9 +53,19 @@ export function dealFacts(db: Db, d: Deal) {
   const shop = db.select().from(business).where(eq(business.id, d.businessId)).get()!
   const place = db.select({ label: area.label }).from(area).where(eq(area.id, d.areaId)).get()!
   return {
-    deal_id: d.id, area_id: d.areaId, area_label: place.label, business: shop.name, service: shop.service,
+    deal_id: d.id, area_id: d.areaId, area_label: place.label, business: shop.name, service: shop.service, service_label: serviceLabel(shop.service),
     service_date: showDate(d.serviceDate), arrival_window: `${showTime(d.windowStart)} to ${showTime(d.windowEnd)}`,
+    join_by: showDate(localDate(d.cutoffAt)), is_simulated: d.isSimulated,
   }
+}
+
+/** The street strip as data, so an email can draw it. Labels mark the first, current and last price. */
+export function streetFor(prices: PriceLevel[], homesJoined: number, peakHomes = homesJoined) {
+  const level = Math.max(1, peakHomes)
+  return prices.map((p) => ({
+    home: p.homes, joined: p.homes <= homesJoined, current: p.homes === level,
+    label: p.homes === level || ((p.homes === 1 || p.homes === prices.length) && Math.abs(p.homes - level) > 1) ? `$${p.priceCents / 100}` : '',
+  }))
 }
 
 export const pricesFor = (db: Db, dealId: string): PriceLevel[] =>
@@ -89,7 +100,7 @@ export async function publishDeal(db: Db, provider: RoutingProvider, site: Site,
     const facts = dealFacts(db, created)
     enqueue(tx, people.map((p) => ({
       id: `crew-nearby:${created.id}:${p.id}`, metric: METRICS.crewNearby, homeownerId: p.id, dealId: created.id,
-      properties: { ...facts, start_price: prices[0]!.priceCents / 100, best_price: prices.at(-1)!.priceCents / 100, best_price_homes: prices.length, link: dealUrl(site, created, p.id) },
+      properties: { ...facts, start_price: prices[0]!.priceCents / 100, best_price: prices.at(-1)!.priceCents / 100, best_price_homes: prices.length, min_homes: created.minHomes, street: streetFor(prices, 0), link: dealUrl(site, created, p.id) },
     })), now)
     return created
   }, { behavior: 'immediate' })
@@ -109,8 +120,8 @@ export function closeDueDeals(db: Db, site: Site, now = new Date()): number {
       const facts = dealFacts(db, d)
       const finalPrice = currentPrice(pricesFor(db, id), d.peakHomes) / 100
       enqueue(tx, joins.map((j) => next === 'confirmed'
-        ? { id: `deal-confirmed:${j.id}`, metric: METRICS.dealConfirmed, homeownerId: j.homeownerId, dealId: id, properties: { ...facts, final_price: finalPrice, homes_joined: joins.length, link: dealUrl(site, d, j.homeownerId) } }
-        : { id: `deal-not-filled:${j.id}`, metric: METRICS.dealNotFilled, homeownerId: j.homeownerId, dealId: id, properties: { ...facts, homes_joined: joins.length, min_homes: d.minHomes, next_step: 'You will not be charged. We will tell you when a crew is nearby again.' } },
+        ? { id: `deal-confirmed:${j.id}`, metric: METRICS.dealConfirmed, homeownerId: j.homeownerId, dealId: id, properties: { ...facts, final_price: finalPrice, homes_joined: joins.length, email_ok: j.wantsUpdates, street: streetFor(pricesFor(db, id), joins.length, d.peakHomes), link: dealUrl(site, d, j.homeownerId) } }
+        : { id: `deal-not-filled:${j.id}`, metric: METRICS.dealNotFilled, homeownerId: j.homeownerId, dealId: id, properties: { ...facts, homes_joined: joins.length, min_homes: d.minHomes, email_ok: j.wantsUpdates, next_step: 'You will not be charged. We will tell you when a crew is nearby again.' } },
       ), now)
     }, { behavior: 'immediate' })
   }

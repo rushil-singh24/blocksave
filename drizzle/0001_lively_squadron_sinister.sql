@@ -1,0 +1,1 @@
+ALTER TABLE `homeowner` ADD `is_engaged` integer DEFAULT false NOT NULL;

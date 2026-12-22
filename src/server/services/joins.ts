@@ -2,10 +2,10 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { MAX_JOIN_MILES } from '@/domain/config'
 import { milesBetween } from '@/domain/geo'
-import { METRICS } from '@/integrations/messaging/types'
+import { METRICS, SUBSCRIBE } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, business, consent, deal, dealJoin, homeowner, homeownerService } from '../db/schema'
-import { activeJoins, currentPrice, dealFacts, dealUrl, pricesFor, type Site } from './deals'
+import { activeJoins, currentPrice, dealFacts, dealUrl, pricesFor, streetFor, type Site } from './deals'
 import { enqueue, type NewEvent } from './outbox'
 import { homeAddress, normalizeAddress, type Place } from './places'
 
@@ -13,7 +13,10 @@ export const ALERT_CONSENT = {
   version: '2026-12-22',
   text: 'Email me when a crew is coming to my neighborhood. BlockSave will send alerts about local crews and deals. I can stop at any time.',
 } as const
-export const UPDATES_TEXT = 'Email me about this booking: price drops, confirmation and arrival time.'
+export const UPDATES_CONSENT = {
+  version: 'updates-2026-12-22',
+  text: 'Email me about this booking: price drops, confirmation and arrival time.',
+} as const
 
 export type Channel = 'email' | 'flyer' | 'link'
 
@@ -65,6 +68,9 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
         tx.insert(homeownerService).values({ homeownerId: person.id, service }).onConflictDoNothing().run()
         tx.insert(consent).values({ homeownerId: person.id, granted: true, textVersion: ALERT_CONSENT.version, source: `join:${channel}`, createdAt: now }).run()
       }
+      if (joiner.wantsUpdates) tx.insert(consent).values({ homeownerId: person.id, granted: true, textVersion: UPDATES_CONSENT.version, source: `join:${channel}`, createdAt: now }).run()
+      // Both boxes start empty, so reaching this line means the person has just ticked one.
+      if (joiner.wantsAlerts || joiner.wantsUpdates) enqueue(tx, [{ id: `subscribe:${dealId}:${person.id}:${now.getTime()}`, metric: SUBSCRIBE, homeownerId: person.id, dealId, properties: {} }], now)
     }
     const homeownerId = person!.id
 
@@ -84,12 +90,12 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
     const nextDrop = prices.find((p) => p.homes > peakHomes && p.priceCents < priceCents)
     const events: NewEvent[] = [{
       id: `deal-joined:${joined.id}`, metric: METRICS.dealJoined, homeownerId, dealId,
-      properties: { ...facts, source: channel, price_now: priceCents / 100, homes_joined: homesJoined, homes_to_next_drop: nextDrop ? nextDrop.homes - homesJoined : null, next_price: nextDrop ? nextDrop.priceCents / 100 : null, link: dealUrl(site, d, homeownerId), share_link: dealUrl(site, d) },
+      properties: { ...facts, source: channel, email_ok: joined.wantsUpdates, street: streetFor(prices, homesJoined, peakHomes), price_now: priceCents / 100, homes_joined: homesJoined, homes_to_next_drop: nextDrop ? nextDrop.homes - homesJoined : null, next_price: nextDrop ? nextDrop.priceCents / 100 : null, link: dealUrl(site, d, homeownerId), share_link: dealUrl(site, d) },
     }]
     if (channel === 'flyer') events.push({ id: `flyer-scanned:${dealId}:${homeownerId}`, metric: METRICS.flyerScanned, homeownerId, dealId, properties: { ...facts, source: 'flyer' } })
     if (priceCents < oldPrice) {
       for (const j of joins) {
-        if (j.wantsUpdates) events.push({ id: `price-dropped:${j.id}:${priceCents}`, metric: METRICS.priceDropped, homeownerId: j.homeownerId, dealId, properties: { ...facts, old_price: oldPrice / 100, new_price: priceCents / 100, homes_joined: homesJoined, link: dealUrl(site, d, j.homeownerId) } })
+        if (j.wantsUpdates) events.push({ id: `price-dropped:${j.id}:${priceCents}`, metric: METRICS.priceDropped, homeownerId: j.homeownerId, dealId, properties: { ...facts, old_price: oldPrice / 100, new_price: priceCents / 100, homes_joined: homesJoined, email_ok: true, street: streetFor(prices, homesJoined, peakHomes), link: dealUrl(site, d, j.homeownerId) } })
       }
     }
     enqueue(tx, events, now)

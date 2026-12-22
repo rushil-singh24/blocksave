@@ -18,6 +18,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
+    "klaviyo:setup": "tsx scripts/klaviyo-setup.ts",
     "areas:build": "tsx scripts/build-areas.ts",
     "setup": "pnpm db:migrate && pnpm db:seed"
   },
@@ -43,6 +44,7 @@
     "better-auth": "1.7.31",
     "better-sqlite3": "13.2.0",
     "drizzle-orm": "0.45.4",
+    "klaviyo-api": "24.0.0",
     "maplibre-gl": "6.23.1",
     "next": "16.5.3",
     "react": "19.3.1",

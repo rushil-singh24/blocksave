@@ -2,16 +2,18 @@
  * Synthetic demo data. Names and positions are invented, every record is marked simulated,
  * and nobody here has an email address, so nobody here can be emailed.
  */
+import { eq } from 'drizzle-orm'
 import { hashPassword } from 'better-auth/crypto'
 import { addDays, localDate, localTime } from '@/domain/dates'
 import { isInside, type Point, type Shape } from '@/domain/geo'
 import { priceTable } from '@/domain/pricing'
-import { METRICS } from '@/integrations/messaging/types'
+import { METRICS, RetryLater, type Metric, type MessagingGateway } from '@/integrations/messaging/types'
 import { demoGateway } from '@/integrations/messaging/demo'
 import { estimateProvider } from '@/integrations/routing/provider'
 import areas from '../../../fixtures/areas.json'
 import type { Db } from '../db/client'
 import * as s from '../db/schema'
+import { personFor } from '../services/outbox'
 import { normalizeAddress, roundTrip } from '../services/places'
 import { syncEngagement } from '../services/sync'
 
@@ -28,7 +30,7 @@ const STORY: { areaId: string; people: number; past: { daysAgo: number; engaged:
   { areaId: '420031403003', people: 14, past: [{ daysAgo: 55, engaged: 8, joined: 5 }, { daysAgo: 27, engaged: 8, joined: 5 }] },
   { areaId: SHERBROOK, people: 13, past: [{ daysAgo: 34, engaged: 5, joined: 3, flyers: 100, scans: 7 }] },
   { areaId: '420031517003', people: 9, past: [{ daysAgo: 41, engaged: 4, joined: 2 }] },
-  { areaId: '420030703001', people: 8, past: [{ daysAgo: 55, engaged: 1, joined: 0 }, { daysAgo: 38, engaged: 1, joined: 1 }, { daysAgo: 16, engaged: 0, joined: 0 }] },
+  { areaId: '420030703001', people: 8, past: [{ daysAgo: 29, engaged: 1, joined: 0 }, { daysAgo: 20, engaged: 1, joined: 1 }, { daysAgo: 12, engaged: 0, joined: 0 }] },
   { areaId: '420031412003', people: 7, past: [{ daysAgo: 34, engaged: 1, joined: 0 }] },
   { areaId: '420031918001', people: 6, past: [{ daysAgo: 30, engaged: 1, joined: 0, flyers: 100, scans: 4 }] },
   { areaId: '420032023003', people: 2, past: [] },
@@ -60,7 +62,8 @@ export function clearDatabase(db: Db) {
   })
 }
 
-export async function seedDemo(db: Db, now = new Date()) {
+/** With a live gateway, the past activity goes to Klaviyo first and is then read back from there. */
+export async function seedDemo(db: Db, now = new Date(), gateway: MessagingGateway = demoGateway(db), report: (line: string) => void = () => {}) {
   const random = randomFrom(20270117)
   const password = await hashPassword(DEMO_PASSWORD)
   const old = new Date(now.getTime() - 90 * 86_400_000)
@@ -120,7 +123,7 @@ export async function seedDemo(db: Db, now = new Date()) {
 
       const log = (metric: string, homeownerId: string, hours: number, source: string) => {
         const at = new Date(sent.getTime() + hours * 3_600_000)
-        db.insert(s.outbox).values({ id: `seed:${metric}:${dealId}:${homeownerId}`, metric, homeownerId, dealId, properties: { source, is_simulated: true }, occurredAt: at, nextAttemptAt: at, sentAt: at, status: 'sent', attempts: 1 }).run()
+        db.insert(s.outbox).values({ id: `seed:${metric}:${dealId}:${homeownerId}`, metric, homeownerId, dealId, properties: { source, is_simulated: true, area_id: areaId, area_label: place.label }, occurredAt: at, nextAttemptAt: at, sentAt: at, status: 'sent', attempts: 1 }).run()
       }
       for (const [k, p] of neighbors.entries()) {
         log(METRICS.crewNearby, p.id, 0, 'email')
@@ -138,8 +141,42 @@ export async function seedDemo(db: Db, now = new Date()) {
       }
     }
   }
-  await syncEngagement(db, demoGateway(db), estimateProvider, now)
+  if (gateway.mode === 'live') await sendHistory(db, gateway, report)
+  await syncEngagement(db, gateway, estimateProvider, now)
   // The first import is the starting point, not a change to explain.
   db.delete(s.rankSnapshot).run()
   return { homeowners: n, areas: areas.length }
+}
+
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/** One dropped connection should not end the whole seed. */
+async function patiently<T>(request: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await request()
+    } catch (error) {
+      if (!(error instanceof RetryLater) || attempt === 4) throw error
+      await pause(error.afterMs ?? attempt * 1_000)
+    }
+  }
+}
+
+/** Event ids are fixed, so seeding again adds nothing to Klaviyo. Returns once Klaviyo can read everything back. */
+async function sendHistory(db: Db, gateway: MessagingGateway, report: (line: string) => void) {
+  const rows = db.select({ event: s.outbox, person: s.homeowner }).from(s.outbox).innerJoin(s.homeowner, eq(s.homeowner.id, s.outbox.homeownerId)).all()
+  for (let i = 0; i < rows.length; i += 20) {
+    await Promise.all(rows.slice(i, i + 20).map(({ event: e, person }) => patiently(() =>
+      gateway.send({ id: e.id, metric: e.metric as Metric, person: personFor(db, person), dealId: e.dealId, properties: e.properties, occurredAt: e.occurredAt }))))
+  }
+  report(`Sent ${rows.length} past events.`)
+  const deadline = Date.now() + 60_000
+  for (;;) {
+    const [events, { fatigued }] = await Promise.all([patiently(() => gateway.readEngagement(new Date(0))), patiently(() => gateway.readSegments())])
+    const arrived = new Set(events.map((e) => e.id))
+    const waiting = rows.filter((r) => !arrived.has(r.event.id)).length
+    if (!waiting && fatigued.size) return report('Klaviyo has all of them, and its segments are ready.')
+    if (Date.now() > deadline) throw new Error(`Klaviyo is still processing (${waiting} events and ${fatigued.size ? 'no' : 'one or more'} segments to go). Run this again in a few minutes. Nothing will be duplicated.`)
+    await pause(3_000)
+  }
 }

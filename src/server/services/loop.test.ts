@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addDays } from '@/domain/dates'
 import { demoGateway } from '@/integrations/messaging/demo'
-import { METRICS, RetryLater, type MessagingGateway } from '@/integrations/messaging/types'
+import { METRICS, NotAllowed, RetryLater, type MessagingGateway } from '@/integrations/messaging/types'
 import { estimateProvider } from '@/integrations/routing/provider'
 import { migrateDatabase, openDatabase, type Db } from '../db/client'
 import * as s from '../db/schema'
@@ -141,23 +141,39 @@ describe('outbox', () => {
     const ids: string[] = []
     const flaky: MessagingGateway = { ...gateway, mode: 'live', send: async (e) => { ids.push(e.id); if (!up) throw new RetryLater('503', 5_000) } }
     expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'email').ok).toBe(true)
-    expect(await drainOutbox(db, flaky, [])).toMatchObject({ sent: 0, failed: 0 })
+    expect(await drainOutbox(db, flaky)).toMatchObject({ sent: 0, failed: 0 })
     up = true
-    expect((await drainOutbox(db, flaky, [])).sent).toBe(0) // still waiting out Retry-After
+    expect((await drainOutbox(db, flaky)).sent).toBe(0) // still waiting out Retry-After
     const later = () => new Date(Date.now() + 10_000)
-    expect((await drainOutbox(db, flaky, [], later)).sent).toBeGreaterThan(0)
+    expect((await drainOutbox(db, flaky, later)).sent).toBeGreaterThan(0)
     const joinedId = events(METRICS.dealJoined, d.id)[0]!.id
     expect(ids.filter((id) => id === joinedId)).toHaveLength(2)
   })
-  it('never sends an email event to an address that is not on the allowlist', async () => {
+  it('records an address that is not on the allowlist as blocked and never retries it', async () => {
     const d = await publish()
     joinDeal(db, site, d.id, neighbor(d, 1), 'link')
+    const strict: MessagingGateway = { ...gateway, send: async (e) => { if (e.metric === METRICS.dealJoined) throw new NotAllowed() } }
+    expect(await drainOutbox(db, strict)).toMatchObject({ blocked: 1, failed: 0 })
+    expect(events(METRICS.dealJoined, d.id).map((e) => e.status)).toEqual(['blocked'])
+    expect((await drainOutbox(db, strict)).blocked).toBe(0)
+  })
+  it('subscribes only after a ticked box, before that person’s events, and never from an old request', async () => {
+    const d = await publish()
+    joinDeal(db, site, d.id, neighbor(d, 1, { wantsUpdates: false }), 'link')
     joinDeal(db, site, d.id, neighbor(d, 2), 'link')
-    const reached: (string | null)[] = []
-    await drainOutbox(db, { ...gateway, mode: 'live', send: async (e) => { reached.push(e.person.email) } }, ['p2@demo.test'])
-    expect(reached).toContain('p2@demo.test')
-    expect(reached).not.toContain('p1@demo.test')
-    expect(events(METRICS.dealJoined, d.id).map((e) => e.status).sort()).toEqual(['blocked', 'sent'])
+    const order: string[] = []
+    const spy: MessagingGateway = {
+      ...gateway, subscribe: async (p) => { order.push(`subscribe ${p.email}`) },
+      send: async (e) => { if (e.metric === METRICS.dealJoined) order.push(`joined ${e.person.email}`) },
+    }
+    await drainOutbox(db, spy)
+    expect(order.filter((o) => o.startsWith('subscribe'))).toEqual(['subscribe p2@demo.test'])
+    expect(order.indexOf('subscribe p2@demo.test')).toBeLessThan(order.indexOf('joined p2@demo.test'))
+
+    joinDeal(db, site, d.id, neighbor(d, 3), 'link')
+    order.length = 0
+    expect((await drainOutbox(db, spy, () => new Date(Date.now() + 2 * 3_600_000))).failed).toBe(1)
+    expect(order).toEqual(['joined p3@demo.test'])
   })
 })
 
@@ -166,12 +182,12 @@ describe('the loop', () => {
     const before = (await getInsights(db, estimateProvider, shop)).areas
     const target = before.find((a) => a.areaId === SHERBROOK)!
     const d = await publish()
-    await drainOutbox(db, gateway, [])
+    await drainOutbox(db, gateway)
     // The exact demo path: the "Simulate neighbors" button, then Dev from his email.
     expect(simulateNeighbors(db, site, d.id)).toEqual({ joined: 4, looked: 4 })
     recordVisit(db, { dealId: d.id, channel: 'email', visitorId: 'dev', homeownerId: 'demo-homeowner-dev' })
     expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'email').ok).toBe(true)
-    await drainOutbox(db, gateway, [])
+    await drainOutbox(db, gateway)
     expect(await syncEngagement(db, gateway, estimateProvider)).toBeGreaterThan(0)
     expect(await syncEngagement(db, gateway, estimateProvider)).toBe(0)
     const after = (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!

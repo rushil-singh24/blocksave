@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Button } from '@/components/button'
 import { plural } from '@/components/format'
+import { Notice } from '@/components/notice'
 import type { Shade } from '@/components/street-map'
 import { MIN_ALERTS_TO_COMPARE, PRIVACY_FLOOR, TIME_ZONE } from '@/domain/config'
 import { showShortDate, weekOf } from '@/domain/dates'
@@ -35,16 +36,17 @@ function toPlannerArea(a: AreaInsight, bestCents: number): PlannerArea {
       ['Signed up', a.hasSmallCount ? 'Fewer than 5' : String(a.signedUp)],
       ['Alerts sent', a.hasSmallCount ? 'Hidden' : String(a.alerted)],
       ['Responded', a.hasSmallCount ? 'Hidden' : responded],
+      ['Active lately', a.hasSmallCount ? 'Hidden' : a.lately > 0 && a.lately < PRIVACY_FLOOR ? 'Fewer than 5' : String(a.lately)],
       ['Joined so far', String(a.joins)],
       ['Flyer scans', a.flyersHandedOut ? `${a.flyerScans} of ${a.flyersHandedOut}` : String(a.flyerScans)],
     ],
   }
 }
 
-export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
+export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ week?: string; sync?: string }> }) {
   const shop = await requireBusiness()
   const weeks = upcomingWeeks(db, shop.id)
-  const asked = (await searchParams).week
+  const { week: asked, sync } = await searchParams
   const date = weeks.find((w) => w.monday === asked)?.workDay ?? planningDate(db, shop.id)
   const week = weekOf(date).start
   const { areas, syncedAt } = await getInsights(db, routing, shop, new Date(), date)
@@ -60,6 +62,8 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
           <Button type="submit">Refresh responses</Button>
         </form>
       </div>
+
+      {sync === 'failed' && <div className="mb-5"><Notice tone="error">Could not read responses from Klaviyo. The ranking below uses the last sync. Try again in a minute.</Notice></div>}
 
       <nav aria-label="Week to plan" className="-mx-5 overflow-x-auto px-5 pb-6 sm:mx-0 sm:px-0">
         <ul className="grid min-w-[52rem] grid-cols-8 gap-px border-y-2 border-asphalt bg-curb">

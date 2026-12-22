@@ -1,5 +1,5 @@
 import { and, eq, gte, inArray, isNotNull } from 'drizzle-orm'
-import { ALERT_FATIGUE } from '@/domain/config'
+import { ALERT_FATIGUE, ENGAGED_DAYS } from '@/domain/config'
 import type { Db } from '@/server/db/client'
 import { outbox, visit } from '@/server/db/schema'
 import { METRICS, type EngagementEvent, type EngagementKind, type MessagingGateway } from './types'
@@ -30,15 +30,20 @@ export function demoGateway(db: Db): MessagingGateway {
     mode: 'demo',
     send: async () => {},
     readEngagement,
-    async readFatigued() {
-      const events = await readEngagement(new Date(Date.now() - ALERT_FATIGUE.days * 86_400_000))
+    async readSegments() {
       const received = new Map<string, number>()
-      const clicked = new Set<string>()
-      for (const e of events) {
-        if (e.kind === 'received') received.set(e.homeownerId, (received.get(e.homeownerId) ?? 0) + 1)
-        if (e.kind === 'clicked') clicked.add(e.homeownerId)
+      const active = new Set<string>()
+      const engaged = new Set<string>()
+      for (const e of await readEngagement(new Date(Date.now() - ENGAGED_DAYS * 86_400_000))) {
+        const isRecent = e.occurredAt.getTime() > Date.now() - ALERT_FATIGUE.days * 86_400_000
+        if (e.kind === 'received' && isRecent) received.set(e.homeownerId, (received.get(e.homeownerId) ?? 0) + 1)
+        if ((e.kind === 'clicked' || e.kind === 'viewed') && isRecent) active.add(e.homeownerId)
+        if (e.kind === 'clicked' || e.kind === 'joined') engaged.add(e.homeownerId)
       }
-      return new Set([...received].filter(([id, n]) => n >= ALERT_FATIGUE.received && !clicked.has(id)).map(([id]) => id))
+      return { fatigued: new Set([...received].filter(([id, n]) => n >= ALERT_FATIGUE.received && !active.has(id)).map(([id]) => id)), engaged }
     },
+    readOptedOut: async () => new Set(),
+    subscribe: async () => {},
+    unsubscribe: async () => {},
   }
 }
