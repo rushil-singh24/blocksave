@@ -1,10 +1,11 @@
 import { Logo } from '@/components/logo'
+import { DEFAULT_CUSTOMER_SHARE } from '@/domain/config'
 import { priceTable } from '@/domain/pricing'
 import { ExampleBlock } from './example-block'
 
 const examplePrices = priceTable(6, {
-  basePriceCents: 14000, lowestPriceCents: 9500, crewCostPerHourCents: 11000,
-  roundTripMinutes: 50, hopMinutes: 4, customerShare: 0.5,
+  basePriceCents: 18900, lowestPriceCents: 11900, crewCostPerHourCents: 13000,
+  roundTripMinutes: 50, hopMinutes: 3, customerShare: DEFAULT_CUSTOMER_SHARE,
 })
 
 export default function HomePage() {

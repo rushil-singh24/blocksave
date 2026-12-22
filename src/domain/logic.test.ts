@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+import { assertMove, canMove, stateAtCutoff, type DealState } from './deal-state'
+import { estimateDriveMinutes, milesBetween, type Point } from './geo'
+import { rankAreas, smoothedRate, type AreaResponse, type BusinessCosts } from './ranking'
+import { arrivalTimes, planRoute, routeMinutes } from './route'
+
+const costs: BusinessCosts = {
+  basePriceCents: 18900, lowestPriceCents: 11900, crewCostPerHourCents: 13000, minutesPerJob: 40, homesPerDay: 8, customerShare: 0.7, minHomes: 3,
+}
+const area = (areaId: string, over: Partial<AreaResponse> = {}): AreaResponse => ({
+  areaId, label: areaId, roundTripMinutes: 50, hopMinutes: 3, signedUp: 12, eligible: 12, alerted: 20, engaged: 4, joined: 1, flyersHandedOut: 0, flyerScans: 0, ...over,
+})
+const byId = (areas: AreaResponse[]) => Object.fromEntries(rankAreas(areas, costs).map((a) => [a.areaId, a]))
+
+describe('ranking', () => {
+  it('does not let one lucky click beat a proven area', () => {
+    const ranked = rankAreas([area('lucky', { alerted: 1, engaged: 1, joined: 0 }), area('proven', { alerted: 30, engaged: 20, joined: 14 })], costs)
+    expect(ranked[0]!.areaId).toBe('proven')
+    expect(smoothedRate(1, 1, 0.2)).toBeCloseTo(2 / 6)
+  })
+  it('ranks an area higher after more people respond, all else equal', () => {
+    const before = rankAreas([area('a', { engaged: 6, joined: 3 }), area('b', { engaged: 5, joined: 2 })], costs)
+    const after = rankAreas([area('a', { engaged: 6, joined: 3 }), area('b', { engaged: 14, joined: 9 })], costs)
+    expect([before[0]!.areaId, after[0]!.areaId]).toEqual(['a', 'b'])
+  })
+  it('never expects more homes than a crew can serve or than can be alerted', () => {
+    expect(byId([area('big', { eligible: 500, engaged: 20, joined: 20 })]).big!.expectedHomes).toBe(8)
+    expect(byId([area('none', { eligible: 0 })]).none!.expectedHomes).toBe(0)
+  })
+  it('recommends each action for the right reason', () => {
+    const ranked = byId([
+      area('email', { eligible: 14, signedUp: 14, alerted: 30, engaged: 24, joined: 18 }),
+      area('both', { eligible: 6, signedUp: 6 }),
+      area('flyers', { eligible: 2, signedUp: 2, roundTripMinutes: 14, alerted: 0, engaged: 0, joined: 0 }),
+      area('wait', { eligible: 6, signedUp: 6, roundTripMinutes: 110 }),
+      area('badpaper', { eligible: 2, signedUp: 2, roundTripMinutes: 14, flyersHandedOut: 200, flyerScans: 0 }),
+      area('goodpaper', { eligible: 2, signedUp: 2, roundTripMinutes: 14, flyersHandedOut: 100, flyerScans: 9 }),
+    ])
+    expect(Object.fromEntries(Object.entries(ranked).map(([k, v]) => [k, v.action]))).toEqual({
+      email: 'email', both: 'both', flyers: 'flyers', wait: 'wait', badpaper: 'wait', goodpaper: 'flyers',
+    })
+    expect(ranked.wait!.reason).toContain('The drive costs more')
+    expect(ranked.badpaper!.reason).toContain('scanned less than average')
+  })
+  it('hides small counts and admits low data', () => {
+    const ranked = byId([area('tiny', { signedUp: 3, eligible: 3, roundTripMinutes: 10 }), area('new', { alerted: 4, engaged: 3 })])
+    expect(ranked.tiny!.reason).toContain('fewer than 5')
+    expect(ranked.tiny!.reason).not.toMatch(/\b3 people/)
+    expect(ranked.new!.reason).toContain('Not enough responses yet')
+  })
+  it('gives finite numbers with no history at all', () => {
+    const [only] = rankAreas([area('x', { signedUp: 0, eligible: 0, alerted: 0, engaged: 0, joined: 0 })], costs)
+    expect(Number.isFinite(only!.expectedProfitCents)).toBe(true)
+  })
+})
+
+describe('route', () => {
+  const base = { lat: 0, lon: 0 }
+  const flat = (a: Point, b: Point) => Math.hypot(a.lat - b.lat, a.lon - b.lon)
+  const permutations = <T,>(xs: T[]): T[][] => (xs.length < 2 ? [xs] : xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])))
+
+  it('keeps every stop once and stays within 10% of the best route', () => {
+    let seed = 7
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let trial = 0; trial < 15; trial++) {
+      const stops = Array.from({ length: 6 }, (_, i) => ({ id: String(i), lat: random() * 10, lon: random() * 10 }))
+      const planned = planRoute(base, stops, flat)
+      expect(new Set(planned.map((s) => s.id)).size).toBe(6)
+      const best = Math.min(...permutations(stops).map((p) => routeMinutes(base, p, flat)))
+      expect(routeMinutes(base, planned, flat)).toBeLessThanOrEqual(best * 1.1)
+    }
+  })
+  it('handles zero and one stop', () => {
+    expect(planRoute(base, [])).toEqual([])
+    expect(planRoute(base, [{ lat: 1, lon: 1 }])).toHaveLength(1)
+  })
+  it('adds work, stop and drive time to each arrival', () => {
+    expect(arrivalTimes([{ lat: 0, lon: 0 }, { lat: 0, lon: 5 }], 540, 40, 2, flat)).toEqual([540, 587])
+  })
+})
+
+describe('geo', () => {
+  it('measures distance and estimates driving', () => {
+    const a = { lat: 40, lon: -80 }, b = { lat: 41, lon: -80 }
+    expect(milesBetween(a, b)).toBeCloseTo(69.1, 0)
+    expect(estimateDriveMinutes(a, b)).toBeCloseTo((69.1 * 1.3 * 60) / 22, 0)
+  })
+})
+
+describe('deal states', () => {
+  it('allows only the moves in the brief', () => {
+    const states: DealState[] = ['draft', 'open', 'confirmed', 'completed', 'not_filled', 'cancelled']
+    const moves = states.flatMap((from) => states.filter((to) => canMove(from, to)).map((to) => `${from}>${to}`))
+    expect(moves).toEqual(['draft>open', 'draft>cancelled', 'open>confirmed', 'open>not_filled', 'open>cancelled', 'confirmed>completed', 'confirmed>cancelled'])
+    expect(() => assertMove('completed', 'open')).toThrow()
+  })
+  it('confirms at the minimum', () => {
+    expect([stateAtCutoff(3, 3), stateAtCutoff(2, 3)]).toEqual(['confirmed', 'not_filled'])
+  })
+})

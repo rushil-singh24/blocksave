@@ -1,0 +1,35 @@
+/** Every tunable number in one place. */
+export const DEFAULT_CUSTOMER_SHARE = 0.7
+
+export const RANKING = {
+  /** Starting platform averages, used until there is enough real history. */
+  priorEngagementRate: 0.2,
+  priorJoinRate: 0.3,
+  /** Weight of the average, counted in people. Keeps one lucky click from winning. */
+  priorWeight: 5,
+  /** Alerts needed before the platform's own average replaces the starting one. */
+  minAlertsForPlatformRate: 50,
+} as const
+
+export const ACTION = {
+  /** Fewest sign-ups worth emailing alongside flyers. */
+  someSignups: 5,
+  /** One-way drive that counts as close enough to try flyers. */
+  closeMinutes: 15,
+} as const
+
+/** Below this many alerts we say there is not enough data to compare. */
+export const MIN_ALERTS_TO_COMPARE = 10
+/** Below this many sign-ups a business sees "fewer than 5". */
+export const PRIVACY_FLOOR = 5
+
+export const DRIVING = {
+  milesPerHour: 22,
+  /** Streets are longer than a straight line. */
+  detourFactor: 1.3,
+  /** Parking and unloading at each stop, part of moving between neighbors. */
+  minutesPerStop: 2,
+} as const
+
+export const ALERT_FATIGUE = { received: 3, days: 60 } as const
+export const PAPER = { flyersPerHome: 0.5, step: 25 } as const
