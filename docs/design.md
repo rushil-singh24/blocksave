@@ -32,7 +32,8 @@ Measured contrast: asphalt on fog 13.8, slate on fog 5.7, white on sign 7.7, asp
 Amber on white is 1.7, so amber is always a filled plate with asphalt text, never colored text or an icon.
 
 **Opportunity ramp (map):** `#7DB89E` `#579D80` `#2F8163` `#0B6447` `#00452D`. One hue, light to dark, checked for even steps.
-Areas without enough responses use a hatch, not a sixth color.
+The lightest step means wait. Numbers on the map match the list, so shade is never the only signal.
+Low-data areas say so in words in the list.
 
 ## Type
 - **Overpass** for headings, prices and street names. It descends from US highway lettering. Weights 700 to 900, tight leading.

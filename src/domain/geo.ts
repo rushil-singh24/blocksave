@@ -44,3 +44,14 @@ export function isInside(point: Point, shape: Shape): boolean {
   }
   return inside
 }
+
+/** A closed ring of points `miles` from the center, as [lon, lat] pairs for a map. */
+export function circle(center: Point, miles: number, steps = 96): [number, number][] {
+  const d = miles / EARTH_MILES
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const bearing = (2 * Math.PI * (i % steps)) / steps
+    const lat = Math.asin(Math.sin(rad(center.lat)) * Math.cos(d) + Math.cos(rad(center.lat)) * Math.sin(d) * Math.cos(bearing))
+    const lon = rad(center.lon) + Math.atan2(Math.sin(bearing) * Math.sin(d) * Math.cos(rad(center.lat)), Math.cos(d) - Math.sin(rad(center.lat)) * Math.sin(lat))
+    return [(lon * 180) / Math.PI, (lat * 180) / Math.PI]
+  })
+}

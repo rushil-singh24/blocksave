@@ -17,3 +17,8 @@
 | 2026-12-22 | A joiner must be in the deal's area or within 1 mile of its center | Census boundaries can split a street down the middle |
 | 2026-12-22 | Visits are reported by the page after it loads | Email link scanners fetch pages without running them, and should not count as interest |
 | 2026-12-22 | People with a `.test` email are marked simulated | That domain is reserved and can never receive mail |
+| 2026-12-22 | The planner is a list beside a map, with an eight-week picker | Owner asked for it. Crews book ahead, so the ranking is calculated for the chosen week |
+| 2026-12-22 | Homes are never listed or rated before they join | A business sees counts first, and a name and address only after that home joins |
+| 2026-12-22 | Counts under 5 are removed on the server | The browser never receives them, so they cannot be read from the page source |
+| 2026-12-22 | Map tiles come from OpenFreeMap, with a plain fallback | Free and keyless. Its credit line must stay visible, including in the video |
+| 2026-12-22 | MapLibre's worker is served from the installed package | The bundler does not find it, and this keeps versions matched |

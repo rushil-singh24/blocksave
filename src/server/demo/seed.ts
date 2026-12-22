@@ -74,7 +74,7 @@ export async function seedDemo(db: Db, now = new Date()) {
   const shop = db.insert(s.business).values({
     id: 'demo-business', ownerId: DEMO_USERS.maria.id, name: 'Three Rivers Gutter Co.', service: SERVICE, basePriceCents: 18900, lowestPriceCents: 11900,
     minutesPerJob: 40, crewCostPerHourCents: 13000, baseAddress: 'Simulated shop near Crafton', baseLat: 40.432, baseLon: -80.068,
-    serviceZip: '15217', serviceRadiusMiles: 10, homesPerDay: 8, isSimulated: true,
+    serviceZip: '15217', serviceRadiusMiles: 9, homesPerDay: 8, isSimulated: true,
   }).returning().get()
 
   // Addresses anyone can type in the demo. They work offline and belong to nobody.

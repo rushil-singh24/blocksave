@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { assertMove, canMove, stateAtCutoff, type DealState } from './deal-state'
-import { estimateDriveMinutes, milesBetween, type Point } from './geo'
+import { addDays, planningWeeks, weekOf, workDay } from './dates'
+import { circle, estimateDriveMinutes, milesBetween, type Point } from './geo'
 import { dayProfitCents, rankAreas, smoothedRate, type AreaResponse, type BusinessCosts } from './ranking'
 import { arrivalTimes, planRoute, routeMinutes } from './route'
 
@@ -88,6 +89,23 @@ describe('geo', () => {
     const a = { lat: 40, lon: -80 }, b = { lat: 41, lon: -80 }
     expect(milesBetween(a, b)).toBeCloseTo(69.1, 0)
     expect(estimateDriveMinutes(a, b)).toBeCloseTo((69.1 * 1.3 * 60) / 22, 0)
+  })
+})
+
+describe('planning', () => {
+  it('draws the travel radius at the right distance', () => {
+    const shop = { lat: 40.43, lon: -80.07 }
+    for (const [lon, lat] of circle(shop, 9)) expect(milesBetween(shop, { lat, lon })).toBeCloseTo(9, 3)
+  })
+  it('offers eight Mondays in a row, each with enough notice, from any day', () => {
+    for (let i = 0; i < 21; i++) {
+      const today = addDays('2026-12-20', i)
+      const weeks = planningWeeks(today, 8, 6)
+      expect(weeks).toHaveLength(8)
+      weeks.forEach((w, n) => expect([weekOf(w).start, w]).toEqual([w, addDays(weeks[0]!, n * 7)]))
+      expect(workDay(weeks[0]!) >= addDays(today, 6)).toBe(true)
+      expect(workDay(weeks[0]!) < addDays(today, 13)).toBe(true)
+    }
   })
 })
 

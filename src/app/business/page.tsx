@@ -1,64 +1,88 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Button, buttonClass } from '@/components/button'
-import { MIN_ALERTS_TO_COMPARE, TIME_ZONE } from '@/domain/config'
-import { showDate, weekOf } from '@/domain/dates'
+import { Button } from '@/components/button'
+import { plural } from '@/components/format'
+import type { Shade } from '@/components/street-map'
+import { MIN_ALERTS_TO_COMPARE, PRIVACY_FLOOR, TIME_ZONE } from '@/domain/config'
+import { showShortDate, weekOf } from '@/domain/dates'
 import type { Action } from '@/domain/ranking'
 import { requireBusiness } from '@/server/auth'
 import { db } from '@/server/db'
 import { routing } from '@/server/runtime'
-import { getInsights } from '@/server/services/insights'
+import { getInsights, planningDate, upcomingWeeks, type AreaInsight } from '@/server/services/insights'
 import { syncAction } from './actions'
+import { Planner, type PlannerArea } from './planner'
 
 export const metadata: Metadata = { title: 'Where to work next' }
 
-const ADVICE: Record<Action, string> = { email: 'Send email', flyers: 'Hand out flyers', both: 'Email and flyers', wait: 'Wait' }
+const ADVICE: Record<Action, string> = { email: 'Email', flyers: 'Flyers', both: 'Email and flyers', wait: 'Wait' }
 
-export default async function InsightsPage() {
+/** Waiting is the lightest step. The rest are shaded by expected earnings compared with the best area. */
+function shadeOf(area: AreaInsight, bestCents: number): Shade {
+  if (area.action === 'wait') return 1
+  return (2 + Math.round(3 * Math.min(1, Math.max(0, area.expectedProfitCents / Math.max(1, bestCents))))) as Shade
+}
+
+function toPlannerArea(a: AreaInsight, bestCents: number): PlannerArea {
+  const responded = a.alerted === 0 ? 'No alerts yet' : a.alerted < MIN_ALERTS_TO_COMPARE ? `${a.engaged}, too few to compare` : `${Math.round((a.engaged / a.alerted) * 100)}%`
+  return {
+    id: a.areaId, label: a.label, center: a.center, boundary: a.boundary, shade: shadeOf(a, bestCents), number: a.rank,
+    advice: ADVICE[a.action], canOpen: a.action !== 'wait', reason: a.reason, change: a.change,
+    alertNote: a.eligible === 0 ? 'Nobody there can be alerted that week, so plan on flyers.' : a.hasSmallCount || a.eligible < PRIVACY_FLOOR ? 'Fewer than 5 people will get an alert.' : `${plural(a.eligible, 'person', 'people')} will get an alert.`,
+    facts: [
+      ['Homes', String(a.homes)],
+      ['Drive', `${Math.round(a.roundTripMinutes / 2)} min${a.isEstimate ? ' (est.)' : ''}`],
+      ['Signed up', a.hasSmallCount ? 'Fewer than 5' : String(a.signedUp)],
+      ['Alerts sent', a.hasSmallCount ? 'Hidden' : String(a.alerted)],
+      ['Responded', a.hasSmallCount ? 'Hidden' : responded],
+      ['Joined so far', String(a.joins)],
+      ['Flyer scans', a.flyersHandedOut ? `${a.flyerScans} of ${a.flyersHandedOut}` : String(a.flyerScans)],
+    ],
+  }
+}
+
+export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const shop = await requireBusiness()
-  const { areas, planningDate, syncedAt } = await getInsights(db, routing, shop)
-  const [best, ...rest] = areas
+  const weeks = upcomingWeeks(db, shop.id)
+  const asked = (await searchParams).week
+  const date = weeks.find((w) => w.monday === asked)?.workDay ?? planningDate(db, shop.id)
+  const week = weekOf(date).start
+  const { areas, syncedAt } = await getInsights(db, routing, shop, new Date(), date)
+  const booked = weeks.find((w) => w.monday === week)?.booked ?? []
+  const best = areas[0]?.expectedProfitCents ?? 0
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4 py-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl">Where to work next</h1>
-          <p className="mt-2 text-slate">Planning the week of {showDate(weekOf(planningDate).start)} for {shop.name}</p>
-        </div>
-        <form action={syncAction} className="flex items-center gap-4">
-          <p className="text-sm text-slate">{syncedAt ? `Last synced ${syncedAt.toLocaleString('en-US', { timeZone: TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' })}` : 'Not synced yet'}</p>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 pt-4 pb-5">
+        <h1 className="text-2xl sm:text-3xl">Where to work next</h1>
+        <form action={syncAction} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-sm text-slate">{syncedAt ? `Last synced ${syncedAt.toLocaleString('en-US', { timeZone: TIME_ZONE, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet'}</p>
           <Button type="submit">Refresh responses</Button>
         </form>
       </div>
-      {!best && <p className="border-t-2 border-asphalt py-6">No neighborhoods within {shop.serviceRadiusMiles} miles of your shop yet.</p>}
-      <ol className="border-t-2 border-asphalt">
-        {[best, ...rest].filter((a) => a !== undefined).map((a) => (
-          <li key={a.areaId} className="grid gap-x-6 gap-y-3 border-b border-control py-5 md:grid-cols-[2.5rem_1fr_auto] md:items-start">
-            <span className="font-sign text-2xl leading-none font-black tabular-nums text-sign" aria-label={`Number ${a.rank}`}>{a.rank}</span>
-            <div>
-              <h2 className="text-xl">{a.label}</h2>
-              <p className="mt-1 max-w-[64ch]">{a.reason}</p>
-              {a.change && <p className="mt-1 font-semibold text-sign">{a.change}</p>}
-              <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate tabular-nums">
-                {[
-                  ['Homes', a.homes],
-                  ['Signed up', a.hasSmallCount ? 'fewer than 5' : a.signedUp],
-                  ['Alerts', a.hasSmallCount ? 'hidden' : a.alerted],
-                  ['Responded', a.hasSmallCount ? 'hidden' : a.alerted < MIN_ALERTS_TO_COMPARE ? `${a.engaged} (too few to compare)` : `${Math.round((a.engaged / a.alerted) * 100)}%`],
-                  ['Joined', a.joins],
-                  ['Flyer scans', a.flyersHandedOut ? `${a.flyerScans} of ${a.flyersHandedOut}` : a.flyerScans],
-                  ['Drive', `${Math.round(a.roundTripMinutes / 2)} min${a.isEstimate ? ' (estimate)' : ''}`],
-                ].map(([k, v]) => <div key={k}><dt className="inline">{k}: </dt><dd className="inline font-semibold text-asphalt">{v}</dd></div>)}
-              </dl>
-            </div>
-            <div className="flex items-center gap-4 md:flex-col md:items-end">
-              <span className="font-semibold">{ADVICE[a.action]}</span>
-              {a.action !== 'wait' && <Link href={`/business/deals/new?area=${a.areaId}`} className={buttonClass(a.rank === 1 ? 'main' : 'plain')}>Open a block here</Link>}
-            </div>
-          </li>
-        ))}
-      </ol>
+
+      <nav aria-label="Week to plan" className="-mx-5 overflow-x-auto px-5 pb-6 sm:mx-0 sm:px-0">
+        <ul className="grid min-w-[52rem] grid-cols-8 gap-px border-y-2 border-asphalt bg-curb">
+          {weeks.map((w) => (
+            <li key={w.monday} className="bg-fog">
+              <Link href={`/business?week=${w.monday}`} scroll={false} aria-current={w.monday === week ? 'date' : undefined} className="block h-full px-3 py-2 hover:bg-paper aria-[current]:bg-sign aria-[current]:text-paper">
+                <span className="block font-sign text-lg leading-tight font-bold">{showShortDate(w.monday)}</span>
+                <span className="block truncate text-sm">{w.booked[0] ? w.booked[0].label.split(',')[0] : 'Free'}{w.booked.length > 1 ? ` +${w.booked.length - 1}` : ''}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {booked.length > 0 && (
+        <p className="mb-5 border-l-4 border-sign bg-paper px-4 py-3">
+          Already booked this week: {booked.map((b, i) => <span key={b.dealId}>{i > 0 && '; '}<Link href={`/business/deals/${b.dealId}`} className="font-semibold text-sign underline underline-offset-4">{b.label}</Link></span>)}. Homes that joined are left out of the counts below.
+        </p>
+      )}
+
+      {areas.length === 0 ? <p className="border-t-2 border-asphalt py-6">No neighborhoods within {shop.serviceRadiusMiles} miles of your shop yet.</p> : (
+        <Planner key={week} areas={areas.map((a) => toPlannerArea(a, best))} shop={{ lat: shop.baseLat, lon: shop.baseLon, radiusMiles: shop.serviceRadiusMiles }} week={week} />
+      )}
       <p className="mt-6 max-w-[70ch] text-sm text-slate">Ranked by what a day there should earn after crew time. We use home counts, drive time and responses, never income, age or race.</p>
     </>
   )

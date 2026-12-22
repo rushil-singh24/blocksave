@@ -9,7 +9,7 @@ import * as s from '../db/schema'
 import { seedDemo } from '../demo/seed'
 import { simulateNeighbors } from '../demo/simulate'
 import { activeJoins, closeDueDeals, currentPrice, pricesFor, publishDeal, type Deal } from './deals'
-import { getInsights, planningDate, type Business } from './insights'
+import { getInsights, planningDate, upcomingWeeks, type Business } from './insights'
 import { cancelJoin, joinDeal, type Joiner } from './joins'
 import { linkToken, readLinkToken } from './links'
 import { eligibleHomeowners } from './matching'
@@ -72,6 +72,16 @@ describe('publishing', () => {
     joinDeal(db, site, d.id, { homeownerId: e!.id }, 'email')
     const left = eligibleHomeowners(db, shop.service, date, SHERBROOK).map((p) => p.id)
     for (const p of [a, b, c, e]) expect(left).not.toContain(p!.id)
+  })
+})
+
+describe('planning ahead', () => {
+  it('lets an owner book a later week, then moves on to the next free one', async () => {
+    const [first, second] = upcomingWeeks(db, shop.id)
+    expect(planningDate(db, shop.id)).toBe(first!.workDay)
+    await publish({ serviceDate: first!.workDay, cutoffDate: addDays(first!.workDay, -2) })
+    expect(upcomingWeeks(db, shop.id)[0]!.booked).toHaveLength(1)
+    expect(planningDate(db, shop.id)).toBe(second!.workDay)
   })
 })
 

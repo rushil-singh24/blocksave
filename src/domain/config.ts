@@ -36,3 +36,5 @@ export const PAPER = { flyersPerHome: 0.5, step: 25 } as const
 /** A joiner can be this far from the middle of the deal's area. */
 export const MAX_JOIN_MILES = 1
 export const TIME_ZONE = 'America/New_York'
+
+export const PLANNING = { weeks: 8, leadDays: 6 } as const

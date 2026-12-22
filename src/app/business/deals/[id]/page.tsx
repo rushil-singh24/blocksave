@@ -13,6 +13,7 @@ import { db, schema } from '@/server/db'
 import { site } from '@/server/runtime'
 import { activeJoins, dealUrl, pricesFor } from '@/server/services/deals'
 import { advanceAction, simulateAction } from '../../actions'
+import { BlockMap, KeepFresh } from './live'
 
 export const metadata: Metadata = { title: 'Block' }
 
@@ -30,6 +31,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="py-6">
+      {deal.state === 'open' && <KeepFresh />}
       <DealStateLabel state={deal.state} />
       <h1 className="mt-2 text-2xl sm:text-3xl">{place.label}</h1>
       <p className="mt-2 text-slate">{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}. {alerts > 0 && alerts < PRIVACY_FLOOR ? 'Fewer than 5 people' : plural(alerts, 'person', 'people')} alerted.</p>
@@ -40,10 +42,12 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
           <h2 className="text-xl">Homes on this block</h2>
           <ul className="mt-3 border-t-2 border-asphalt">
             {joins.length === 0 && <li className="py-4">Nobody has joined yet. You will see each address here when they do.</li>}
-            {joins.map((j) => <li key={j.id} className="flex flex-wrap justify-between gap-x-6 border-b border-curb py-3"><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate">{CAME_FROM[j.channel]}</span></li>)}
+            {joins.map((j, i) => <li key={j.id} className="grid grid-cols-[2.25rem_1fr_auto] gap-x-2 border-b border-curb py-3"><span className="font-sign text-xl leading-tight font-black tabular-nums text-sign">{i + 1}</span><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate">{CAME_FROM[j.channel]}</span></li>)}
           </ul>
         </section>
         <section className="space-y-6">
+          <BlockMap label={`Map of homes on this block in ${place.label}`} className="h-80" areas={[{ id: place.id, label: place.label, center: place, boundary: place.boundary, shade: 2 }]}
+            pins={joins.map((j, i) => ({ id: j.id, lat: j.lat, lon: j.lon, text: String(i + 1), label: j.address }))} />
           <div>
             <h2 className="text-xl">Share it</h2>
             <p className="mt-2 break-words"><Link href={url} className="text-sign underline">{url}</Link></p>

@@ -1,7 +1,7 @@
 import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { DEFAULT_CUSTOMER_SHARE, PRIVACY_FLOOR } from '@/domain/config'
-import { addDays, localDate } from '@/domain/dates'
-import { milesBetween } from '@/domain/geo'
+import { DEFAULT_CUSTOMER_SHARE, PLANNING, PRIVACY_FLOOR } from '@/domain/config'
+import { localDate, planningWeeks, weekOf, workDay } from '@/domain/dates'
+import { milesBetween, type Point } from '@/domain/geo'
 import { rankAreas, type AreaResponse, type RankedArea } from '@/domain/ranking'
 import type { RoutingProvider } from '@/integrations/routing/provider'
 import type { Db } from '../db/client'
@@ -10,10 +10,13 @@ import { eligibleHomeowners } from './matching'
 import { roundTrip } from './places'
 
 export type Business = typeof business.$inferSelect
+type Deal = typeof deal.$inferSelect
 export const DEFAULT_MIN_HOMES = 3
 
 export interface AreaInsight extends RankedArea {
   homes: number
+  center: Point
+  boundary: unknown
   isEstimate: boolean
   joins: number
   hasSmallCount: boolean
@@ -28,13 +31,26 @@ export interface Insights {
   syncedAt: Date | null
 }
 
+export interface PlanningWeek {
+  monday: string
+  workDay: string
+  booked: { dealId: string; label: string; state: Deal['state'] }[]
+}
+
+/** The weeks an owner can plan, with what is already booked in each. */
+export function upcomingWeeks(db: Db, businessId: string, now = new Date()): PlanningWeek[] {
+  const deals = db.select({ dealId: deal.id, label: area.label, state: deal.state, date: deal.serviceDate }).from(deal).innerJoin(area, eq(area.id, deal.areaId))
+    .where(and(eq(deal.businessId, businessId), inArray(deal.state, ['open', 'confirmed']))).orderBy(deal.serviceDate).all()
+  return planningWeeks(localDate(now), PLANNING.weeks, PLANNING.leadDays).map((monday) => ({
+    monday, workDay: workDay(monday),
+    booked: deals.filter((d) => weekOf(d.date).start === monday).map(({ dealId, label, state }) => ({ dealId, label, state })),
+  }))
+}
+
 /** The first week with nothing booked, so the ranking always answers "where next?". */
 export function planningDate(db: Db, businessId: string, now = new Date()): string {
-  const latest = db.select({ date: deal.serviceDate }).from(deal)
-    .where(and(eq(deal.businessId, businessId), inArray(deal.state, ['open', 'confirmed']))).orderBy(desc(deal.serviceDate)).get()
-  const soon = addDays(localDate(now), 10)
-  const after = latest ? addDays(latest.date, 7) : soon
-  return after > soon ? after : soon
+  const weeks = upcomingWeeks(db, businessId, now)
+  return (weeks.find((w) => w.booked.length === 0) ?? weeks[0]!).workDay
 }
 
 async function areaResponses(db: Db, provider: RoutingProvider, shop: Business, date: string) {
@@ -74,7 +90,7 @@ async function areaResponses(db: Db, provider: RoutingProvider, shop: Business, 
         joined: here.filter((p) => p.kinds.has('joined')).length,
         flyersHandedOut: flyers.get(a.id) ?? 0, flyerScans: scans.get(a.id) ?? 0,
       }
-      return { response, homes: a.homes, isEstimate: drive.isEstimate, joins: joins.get(a.id) ?? 0 }
+      return { response, homes: a.homes, center: { lat: a.lat, lon: a.lon }, boundary: a.boundary, isEstimate: drive.isEstimate, joins: joins.get(a.id) ?? 0 }
     }),
   )
 }
@@ -92,8 +108,7 @@ function describeChange(now: RankedArea, before: { rank: number; engaged: number
   return `${from}, because other neighborhoods changed.`
 }
 
-export async function getInsights(db: Db, provider: RoutingProvider, shop: Business, now = new Date()): Promise<Insights> {
-  const date = planningDate(db, shop.id, now)
+export async function getInsights(db: Db, provider: RoutingProvider, shop: Business, now = new Date(), date = planningDate(db, shop.id, now)): Promise<Insights> {
   const rows = await areaResponses(db, provider, shop, date)
   const extra = new Map(rows.map((r) => [r.response.areaId, r]))
   const latest = db.select({ at: rankSnapshot.takenAt }).from(rankSnapshot).where(eq(rankSnapshot.businessId, shop.id)).orderBy(desc(rankSnapshot.takenAt)).get()
@@ -105,9 +120,9 @@ export async function getInsights(db: Db, provider: RoutingProvider, shop: Busin
     planningDate: date,
     syncedAt: db.select({ at: syncCursor.syncedAt }).from(syncCursor).orderBy(desc(syncCursor.syncedAt)).get()?.at ?? null,
     areas: ranked.map((a) => {
-      const { homes, isEstimate, joins } = extra.get(a.areaId)!
+      const { homes, center, boundary, isEstimate, joins } = extra.get(a.areaId)!
       const old = before.get(a.areaId)
-      return { ...a, homes, isEstimate, joins, hasSmallCount: a.signedUp < PRIVACY_FLOOR, moved: old ? old.rank - a.rank : 0, change: describeChange(a, old) }
+      return { ...a, homes, center, boundary, isEstimate, joins, hasSmallCount: a.signedUp < PRIVACY_FLOOR, moved: old ? old.rank - a.rank : 0, change: describeChange(a, old) }
     }),
   }
 }

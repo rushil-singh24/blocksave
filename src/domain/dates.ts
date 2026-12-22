@@ -36,3 +36,17 @@ export function showTime(time: string): string {
   const [h = 0, m = 0] = time.split(':').map(Number)
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
+
+export const showShortDate = (date: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
+
+/** Mondays of the next `count` weeks that still leave time to send alerts and collect joins. */
+export function planningWeeks(today: string, count: number, leadDays: number): string[] {
+  const first = weekOf(today).start
+  const start = workDay(first) >= addDays(today, leadDays) ? first : addDays(first, 7)
+  const from = workDay(start) >= addDays(today, leadDays) ? start : addDays(start, 7)
+  return Array.from({ length: count }, (_, i) => addDays(from, i * 7))
+}
+
+/** The day we suggest for a week: Thursday, late enough for a midweek cutoff. */
+export const workDay = (monday: string) => addDays(monday, 3)
