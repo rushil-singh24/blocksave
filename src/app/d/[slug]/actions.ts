@@ -14,8 +14,8 @@ import { locate } from '@/server/services/places'
 import { flyerFor } from '@/server/services/visits'
 
 export type JoinState =
-  | { status: 'joined'; priceCents: number; homesJoined: number }
-  | { status: 'problem'; message: string; errors?: Partial<Record<string, string[]>>; values?: Record<string, string> }
+  | { status: 'joined'; priceCents: number; homesJoined: number; willEmail: boolean }
+  | { status: 'problem'; message: string; errors?: Partial<Record<string, string[]>>; values?: { name: string; email: string; address: string; wantsUpdates: boolean; wantsAlerts: boolean } }
   | null
 
 const WHY: Record<Extract<JoinResult, { ok: false }>['reason'], string> = {
@@ -27,7 +27,7 @@ const WHY: Record<Extract<JoinResult, { ok: false }>['reason'], string> = {
 
 export async function joinAction(_: JoinState, form: FormData): Promise<JoinState> {
   const text = (name: string) => String(form.get(name) ?? '')
-  const values = { name: text('name'), email: text('email'), address: text('address') }
+  const values = { name: text('name'), email: text('email'), address: text('address'), wantsUpdates: form.has('wantsUpdates'), wantsAlerts: form.has('wantsAlerts') }
   const problem = (message: string, errors?: Partial<Record<string, string[]>>): JoinState => ({ status: 'problem', message, errors, values })
 
   const deal = db.select().from(schema.deal).where(eq(schema.deal.slug, text('slug'))).get()
@@ -41,7 +41,7 @@ export async function joinAction(_: JoinState, form: FormData): Promise<JoinStat
   if (homeownerId) {
     joiner = { homeownerId }
   } else {
-    const input = newJoiner.safeParse({ ...values, wantsUpdates: form.has('wantsUpdates'), wantsAlerts: form.has('wantsAlerts') })
+    const input = newJoiner.safeParse(values)
     if (!input.success) return problem('Check the marked fields.', z.flattenError(input.error).fieldErrors)
     try {
       const place = await locate(db, input.data.address)
@@ -57,5 +57,5 @@ export async function joinAction(_: JoinState, form: FormData): Promise<JoinStat
   // Sending happens in the background. A messaging problem must never look like a failed join.
   void tick().catch(() => undefined)
   revalidatePath(`/d/${deal.slug}`)
-  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined }
+  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined, willEmail: homeownerId ? true : values.wantsUpdates }
 }

@@ -19,10 +19,10 @@ export function Field({ label, hint, error, ...props }: FieldProps) {
   )
 }
 
-export function Checkbox({ name, children }: { name: string; children: ReactNode }) {
+export function Checkbox({ name, defaultChecked, children }: { name: string; defaultChecked?: boolean; children: ReactNode }) {
   return (
     <label className="flex cursor-pointer gap-3 py-1">
-      <input type="checkbox" name={name} className="mt-0.5 size-6 shrink-0 accent-sign" />
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5 size-6 shrink-0 accent-sign" />
       <span>{children}</span>
     </label>
   )

@@ -37,6 +37,7 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, upda
       <Notice>
         <h2 className="text-xl">You joined the block</h2>
         <p className="mt-1">Your price is {money(state.priceCents)} or less. It can still drop as neighbors join, and it never goes up.</p>
+        <p className="mt-1">{state.willEmail ? 'We will email you about this booking.' : 'You did not ask for booking emails, so keep this page’s link to check back.'}</p>
       </Notice>
     )
   }
@@ -55,8 +56,8 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, upda
           <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={problem?.values?.email} error={problem?.errors?.email?.[0]} />
           <Field label="Street address" name="address" autoComplete="street-address" required hint="With city and zip code. Only this business will see it." defaultValue={problem?.values?.address} error={problem?.errors?.address?.[0]} />
           <div className="space-y-2">
-            <Checkbox name="wantsUpdates">{updatesText}</Checkbox>
-            <Checkbox name="wantsAlerts">{alertsText}</Checkbox>
+            <Checkbox name="wantsUpdates" defaultChecked={problem?.values?.wantsUpdates}>{updatesText}</Checkbox>
+            <Checkbox name="wantsAlerts" defaultChecked={problem?.values?.wantsAlerts}>{alertsText}</Checkbox>
           </div>
         </>
       )}
