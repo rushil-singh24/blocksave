@@ -18,12 +18,15 @@ interface Props {
   isKnown: boolean
   /** What this person would pay if they joined now. */
   joinPriceCents: number
+  /** Who gets paid, and when joining ends. */
+  shop: string
+  cutoff: string
   updatesText: string
   alertsText: string
 }
 
-export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, updatesText, alertsText }: Props) {
-  const [state, action, pending] = useActionState(joinAction, null)
+export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, shop, cutoff, updatesText, alertsText }: Props) {
+  const [problem, action, pending] = useActionState(joinAction, null)
 
   useEffect(() => {
     const visit = `${slug}:${via}`
@@ -32,16 +35,6 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, upda
     void fetch('/api/visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, via, token, code }), keepalive: true }).catch(() => undefined)
   }, [slug, via, token, code])
 
-  if (state?.status === 'joined') {
-    return (
-      <Notice>
-        <h2 className="text-xl">You joined the block</h2>
-        <p className="mt-1">Your price is {money(state.priceCents)} or less. It can still drop as neighbors join, and it never goes up.</p>
-        <p className="mt-1">{state.willEmail ? 'We will email you about this booking.' : 'You did not ask for booking emails, so keep this page’s link to check back.'}</p>
-      </Notice>
-    )
-  }
-  const problem = state?.status === 'problem' ? state : null
   return (
     <form action={action} className="space-y-5">
       <input type="hidden" name="slug" value={slug} />
@@ -50,7 +43,7 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, upda
       <input type="hidden" name="code" value={code ?? ''} />
       {problem && <Notice tone="error">{problem.message}</Notice>}
       {isKnown ? (
-        <p>You have already signed up, so we have your address.</p>
+        <p>You have already signed up, so we have your address. {shop} sees it only once you join.</p>
       ) : (
         <>
           <Field label="Your name" name="name" autoComplete="name" required defaultValue={problem?.values?.name} error={problem?.errors?.name?.[0]} />
@@ -63,7 +56,11 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, upda
         </>
       )}
       <Button look="main" type="submit" disabled={pending} className="w-full">{pending ? 'Joining' : `Join for ${money(joinPriceCents)}`}</Button>
-      <p className="text-sm text-slate">No payment now. You pay the crew after the work is done.</p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li>Joining is free. Nothing is charged here.</li>
+        <li>You pay {shop} directly, after the work is done.</li>
+        <li>You can leave until {cutoff}.</li>
+      </ul>
     </form>
   )
 }

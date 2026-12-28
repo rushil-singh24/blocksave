@@ -15,14 +15,18 @@ const whole = (min: number, max: number, message: string) =>
   z.string().trim().regex(/^\d{1,6}$/, message).transform(Number).pipe(z.number().min(min, message).max(max, message))
 
 const MAX_WORK_MINUTES = 12 * 60
+/** Shown to homeowners and put in emails, so letters, numbers and simple punctuation only. */
+const CUSTOM_SERVICE = /^(?=.*\p{L})[\p{L}\p{N}][\p{L}\p{N} &,.'’()/+-]{1,39}$/u
 
 /** Money is typed in whole dollars and stored in cents. */
 export const shopInput = z.object({
   shopName: z.string().trim().min(2, 'Enter your business name').max(80, 'Use 80 characters or fewer'),
   service: z.enum(Object.keys(SERVICES) as [Service, ...Service[]], 'Choose a service'),
+  customService: z.string().trim().default(''),
   basePrice: whole(10, 10_000, 'Enter whole dollars, from 10 to 10,000'),
   lowestPrice: whole(1, 10_000, 'Enter whole dollars, from 1 to 10,000'),
   minutesPerJob: whole(5, 480, 'Enter minutes, from 5 to 480'),
+  setupMinutesSaved: whole(0, 60, 'Enter minutes, from 0 to 60'),
   crewCostPerHour: whole(10, 1_000, 'Enter whole dollars, from 10 to 1,000'),
   // The planner judges a day by whether it can reach 3 homes, and one block holds at most 12.
   homesPerDay: whole(3, 12, 'Enter a number from 3 to 12'),
@@ -32,6 +36,10 @@ export const shopInput = z.object({
 })
   .refine((s) => s.lowestPrice <= s.basePrice, { path: ['lowestPrice'], message: 'Must be the usual price or less', when: ({ value }) => bothNumbers(value, 'lowestPrice', 'basePrice') })
   .refine((s) => s.homesPerDay * s.minutesPerJob <= MAX_WORK_MINUTES, { path: ['homesPerDay'], message: 'That is over 12 hours of work in a day. Lower this or the minutes per job', when: ({ value }) => bothNumbers(value, 'homesPerDay', 'minutesPerJob') })
+  .refine((s) => s.setupMinutesSaved < s.minutesPerJob, { path: ['setupMinutesSaved'], message: 'Must be less than the minutes per job', when: ({ value }) => bothNumbers(value, 'setupMinutesSaved', 'minutesPerJob') })
+  .refine((s) => s.service !== 'other' || CUSTOM_SERVICE.test(s.customService), { path: ['customService'], message: 'Enter 2 to 40 letters or numbers, such as Deck staining', when: ({ value }) => typeof (value as { customService?: unknown }).customService === 'string' })
+  // A name typed for `other` must not outlive a switch to a listed service.
+  .transform((s) => ({ ...s, customService: s.service === 'other' ? s.customService : null }))
 
 /** Lets the two-field checks run even while other fields still have errors. */
 function bothNumbers(value: unknown, a: string, b: string): boolean {
@@ -49,7 +57,7 @@ export type ShopInput = z.output<typeof shopInput>
 export type OwnerInput = z.output<typeof ownerInput>
 
 const shopColumns = (input: ShopInput) => ({
-  name: input.shopName, service: input.service, basePriceCents: input.basePrice * 100, lowestPriceCents: input.lowestPrice * 100,
+  name: input.shopName, service: input.service, customService: input.customService, setupMinutesSaved: input.setupMinutesSaved, basePriceCents: input.basePrice * 100, lowestPriceCents: input.lowestPrice * 100,
   minutesPerJob: input.minutesPerJob, crewCostPerHourCents: input.crewCostPerHour * 100, homesPerDay: input.homesPerDay,
   baseAddress: input.address, serviceZip: input.zip, serviceRadiusMiles: input.radiusMiles,
 })

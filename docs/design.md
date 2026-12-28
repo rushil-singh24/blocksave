@@ -10,7 +10,7 @@
 One row of houses along a road. It is the price table, drawn as a street.
 
 - One house per spot in the deal. A joined house is filled sign green with lit windows; an open spot is an outline.
-- The amber price plate stands above the latest house to join. Each drop in price is printed under the house that causes it.
+- The amber price plate stands above the latest house to join. Houses that share a price stand over one bracket, labeled once: "3 to 4 homes, $131".
 - State never depends on color alone: joined houses are filled, open ones are outlined, and the strip has a full text description.
 - The same strip appears on the deal page, builder, flyer and email (as a table). On the route, the houses become numbered stops.
 - House numbers mean something: they count homes, or give the stop order. They are never decoration.

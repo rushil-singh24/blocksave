@@ -11,7 +11,7 @@ export default async function SettingsPage() {
       <h1 className="text-2xl sm:text-3xl">Shop settings</h1>
       <p className="mt-3 mb-8 max-w-[60ch] text-slate">Changes apply to your ranking and to blocks you open from now on. Blocks you already opened keep their prices.</p>
       <SettingsForm initial={{
-        shopName: shop.name, service: shop.service, basePrice: String(shop.basePriceCents / 100), lowestPrice: String(shop.lowestPriceCents / 100),
+        shopName: shop.name, service: shop.service, customService: shop.customService ?? '', setupMinutesSaved: String(shop.setupMinutesSaved), basePrice: String(shop.basePriceCents / 100), lowestPrice: String(shop.lowestPriceCents / 100),
         minutesPerJob: String(shop.minutesPerJob), crewCostPerHour: String(shop.crewCostPerHourCents / 100), homesPerDay: String(shop.homesPerDay),
         address: shop.baseAddress, zip: shop.serviceZip, radiusMiles: String(shop.serviceRadiusMiles),
       }} />
