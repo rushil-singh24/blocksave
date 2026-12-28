@@ -3,19 +3,20 @@
 import { eq } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
 import { isRateLimited } from '@/server/rate-limit'
 import { site, tick } from '@/server/runtime'
+import { joinByLink, leaveBlock } from '@/server/services/homeowners'
 import { joinDeal, newJoiner, type Channel, type Joiner, type JoinResult } from '@/server/services/joins'
-import { readLinkToken } from '@/server/services/links'
+import { joinToken, readLinkToken } from '@/server/services/links'
 import { locate } from '@/server/services/places'
 import { flyerFor } from '@/server/services/visits'
 
 export type JoinState =
-  | { status: 'joined'; priceCents: number; homesJoined: number; willEmail: boolean }
-  | { status: 'problem'; message: string; errors?: Partial<Record<string, string[]>>; values?: { name: string; email: string; address: string; wantsUpdates: boolean; wantsAlerts: boolean } }
+  | { message: string; errors?: Partial<Record<string, string[]>>; values?: { name: string; email: string; address: string; wantsUpdates: boolean; wantsAlerts: boolean } }
   | null
 
 const WHY: Record<Extract<JoinResult, { ok: false }>['reason'], string> = {
@@ -28,7 +29,7 @@ const WHY: Record<Extract<JoinResult, { ok: false }>['reason'], string> = {
 export async function joinAction(_: JoinState, form: FormData): Promise<JoinState> {
   const text = (name: string) => String(form.get(name) ?? '')
   const values = { name: text('name'), email: text('email'), address: text('address'), wantsUpdates: form.has('wantsUpdates'), wantsAlerts: form.has('wantsAlerts') }
-  const problem = (message: string, errors?: Partial<Record<string, string[]>>): JoinState => ({ status: 'problem', message, errors, values })
+  const problem = (message: string, errors?: Partial<Record<string, string[]>>): JoinState => ({ message, errors, values })
 
   const deal = db.select().from(schema.deal).where(eq(schema.deal.slug, text('slug'))).get()
   if (!deal) return problem(WHY.closed)
@@ -57,5 +58,17 @@ export async function joinAction(_: JoinState, form: FormData): Promise<JoinStat
   // Sending happens in the background. A messaging problem must never look like a failed join.
   void tick().catch(() => undefined)
   revalidatePath(`/d/${deal.slug}`)
-  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined, willEmail: result.willEmail }
+  // From here on the page address is this person's own, so they can check back or leave without an account.
+  redirect(`/d/${deal.slug}?${homeownerId ? `via=${channel}&h=${text('token')}` : `j=${joinToken(env.authSecret, deal.id, result.joinId)}`}`)
+}
+
+/** The signed link is the proof that this booking is theirs. */
+export async function leaveAction(form: FormData) {
+  const deal = db.select().from(schema.deal).where(eq(schema.deal.slug, String(form.get('slug')))).get()
+  if (!deal) return
+  const h = String(form.get('h') ?? ''), j = String(form.get('j') ?? '')
+  const own = joinByLink(db, env.authSecret, deal.id, { h, j })
+  const left = own !== undefined && leaveBlock(db, own.homeownerId, own.id)
+  revalidatePath(`/d/${deal.slug}`)
+  if (left) redirect(`/d/${deal.slug}?left=1${readLinkToken(env.authSecret, deal.id, h) ? `&via=${form.get('via') === 'link' ? 'link' : 'email'}&h=${h}` : ''}`)
 }

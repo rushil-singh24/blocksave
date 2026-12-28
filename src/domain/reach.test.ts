@@ -18,9 +18,9 @@ describe('who hears about a block', () => {
   })
 })
 
-describe('prices typed in dollars', () => {
+describe('prices typed in whole dollars', () => {
   it('reads what people type and refuses the rest', () => {
-    expect(['149', ' $149.50 ', '1,200', '19.9', '0'].map(centsFrom)).toEqual([14900, 14950, 120000, 1990, 0])
-    for (const bad of ['', 'free', '-5', '1e3', '12.345', '1,20', '149 dollars']) expect(centsFrom(bad)).toBeNull()
+    expect(['149', ' $149 ', '1,200', '149.00', '0'].map(centsFrom)).toEqual([14900, 14900, 120000, 14900, 0])
+    for (const bad of ['', '149.50', '19.9', 'free', '-5', '1e3', '12.345', '1,20', '149 dollars']) expect(centsFrom(bad)).toBeNull()
   })
 })

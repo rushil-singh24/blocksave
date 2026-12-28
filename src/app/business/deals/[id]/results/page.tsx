@@ -18,7 +18,7 @@ import { showMinutes } from '@/server/services/route-plan'
 
 export const metadata: Metadata = { title: 'Results' }
 
-const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link', customer: 'Your customer' } as const
+const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link', customer: 'Booked outside BlockSave' } as const
 
 function Row({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (
@@ -36,7 +36,7 @@ function Figures({ figures: f, isFinal, joined }: { figures: BlockFigures; isFin
       <Row label={isFinal ? 'Homes served' : 'Homes to serve'} note={isFinal && f.homes < joined ? `${joined} had joined` : undefined}>{f.homes}</Row>
       <Row label="Revenue" note={`${plural(f.homes, 'home')} at ${money(f.priceCents)}`}>{money(f.revenueCents)}</Row>
       <Row label="Total discount" note={off > 0 ? `${money(off)} off for each home, from ${money(f.soloPriceCents)}, the price for one home when this block opened` : 'Every home paid the price for one home'}>{money(f.discountCents)}</Row>
-      <Row label="Crew driving avoided" note="Estimate, compared with a separate trip to each home">{showMinutes(f.savedMinutes)}</Row>
+      <Row label="Crew time saved" note="Estimate, compared with a separate trip to each home">{showMinutes(f.savedMinutes)}</Row>
     </dl>
   )
 }

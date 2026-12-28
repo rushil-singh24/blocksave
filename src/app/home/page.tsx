@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Button, buttonClass } from '@/components/button'
 import { DealStateLabel } from '@/components/deal-state'
 import { money, plural } from '@/components/format'
+import { Notice } from '@/components/notice'
 import { PricePlate } from '@/components/price-plate'
 import { TIME_ZONE } from '@/domain/config'
 import { showDate, showTime } from '@/domain/dates'
@@ -21,11 +22,11 @@ export const metadata: Metadata = { title: 'Your street' }
 const link = 'font-semibold text-sign underline underline-offset-4'
 
 const OUTCOME: Partial<Record<Deal['state'], string>> = {
-  not_filled: 'Not enough homes joined, so this day was off. Nobody was charged.',
-  cancelled: 'The business cancelled this day. Nobody was charged.',
+  not_filled: 'Not enough homes joined, so this block did not go ahead. No payment was taken.',
+  cancelled: 'The business cancelled this block. No payment was taken.',
 }
 
-export default async function HomeownerPage() {
+export default async function HomeownerPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const person = await requireHomeowner()
   const { label } = db.select({ label: schema.area.label }).from(schema.area).where(eq(schema.area.id, person.areaId)).get()!
   const { nearby, joined } = blocksFor(db, person)
@@ -34,6 +35,7 @@ export default async function HomeownerPage() {
 
   return (
     <>
+      {(await searchParams).welcome && <div className="pt-4"><Notice><strong>You are signed up.</strong> <AlertStatusText person={person} /></Notice></div>}
       <h1 className="pt-6 text-2xl sm:text-3xl">{label}</h1>
       <p className="mt-2 text-slate">{person.name}, {person.address}</p>
 
@@ -55,7 +57,7 @@ export default async function HomeownerPage() {
                   <h3 className="text-lg">{serviceName(service, customService)} with {shop}</h3>
                   <p>{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}</p>
                   <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1"><PricePlate cents={priceCents} /> <span>{joinPriceCents < priceCents ? `now, or ${money(joinPriceCents)} once you join` : 'now, and it can only go down'}</span></p>
-                  <p className="mt-3 text-slate">{plural(homes, 'home')} joined. {spots ? `${plural(spots, 'spot')} left.` : 'No spots left.'} Join by {cutoff(deal)}.</p>
+                  <p className="mt-3 text-slate">{homes ? `${plural(homes, 'home')} booked` : 'No homes booked yet'}, {spots ? `${plural(spots, 'spot')} left` : 'no spots left'}. Join by {cutoff(deal)}.</p>
                 </div>
                 <a href={dealUrl(site, deal, person.id, 'link')} className={buttonClass()}>{spots ? 'See this block' : 'See this full block'}</a>
               </li>
@@ -75,7 +77,7 @@ export default async function HomeownerPage() {
                   <h3 className="text-lg"><a href={dealUrl(site, deal, person.id, 'link')} className="text-sign underline-offset-4 hover:underline">{serviceName(service, customService)} with {shop}</a></h3>
                   <p>{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}</p>
                   <p className="text-slate">
-                    {OUTCOME[deal.state] ?? <>{plural(homes, 'home')} joined on {place}. Your price is <strong className="text-asphalt">{money(priceCents)}</strong>{deal.state === 'open' ? ' or less.' : '.'}</>}
+                    {OUTCOME[deal.state] ?? <>{plural(homes, 'home')} booked around {place}. Your price is <strong className="text-asphalt">{money(priceCents)}</strong>{deal.state === 'open' ? ' or less.' : '.'}</>}
                   </p>
                 </div>
                 <p><DealStateLabel state={deal.state} /></p>

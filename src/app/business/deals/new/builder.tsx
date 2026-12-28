@@ -13,7 +13,7 @@ import { useFirstError } from '@/components/use-first-error'
 import { showDate, suggestedCutoff } from '@/domain/dates'
 import { blockHopMinutes, type Point } from '@/domain/geo'
 import { priceTable, rangeStarts, withOwnPrices, type PricingInput } from '@/domain/pricing'
-import { centsFrom } from '@/domain/money'
+import { centsFrom, WHOLE_DOLLARS } from '@/domain/money'
 import { reachText, type Reach } from '@/domain/reach'
 import { publishAction } from '../../actions'
 import { Neighborhoods } from './neighborhoods'
@@ -72,7 +72,7 @@ export function DealBuilder({ job, main, nearby, costs, minutesPerJob, isEstimat
   const suggested = priceTable(spots, pricing)
   const boxes = rangeStarts(spots).map((from) => typed[from] ?? dollars(suggested[from - 1]!.priceCents))
   const own = withOwnPrices(suggested, boxes.map((text) => centsFrom(text) ?? NaN))
-  const problem = typeof own === 'string' ? own : null
+  const problem = boxes.some((text) => centsFrom(text) === null) ? WHOLE_DOLLARS : typeof own === 'string' ? own : null
   const prices = typeof own === 'string' ? suggested : own
 
   const mapAreas = useMemo<MapArea[]>(() => [main, ...nearby].map((a, i) => ({ ...a, shade: chosenIds.includes(a.id) ? 3 : 1, number: i + 1 })), [main, nearby, chosenIds])

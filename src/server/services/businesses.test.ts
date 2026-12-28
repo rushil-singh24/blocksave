@@ -12,7 +12,7 @@ import { getInsights, type Business } from './insights'
 import { locate, type Place } from './places'
 
 const typed = {
-  shopName: 'Clear View Windows', service: 'window-washing', basePrice: '160', lowestPrice: '100', minutesPerJob: '45',
+  shopName: 'Clear View Windows', service: 'window-washing', basePrice: '160', lowestPrice: '100', minutesPerJob: '45', setupMinutesSaved: '10', customService: '',
   crewCostPerHour: '90', homesPerDay: '6', address: '9002 Sherbrook Street', zip: '15217', radiusMiles: '8',
 }
 const input = shopInput.parse(typed)
@@ -48,6 +48,19 @@ describe('shop details', () => {
   it('reports a price conflict together with other mistakes', () => {
     expect(errorsFor({ lowestPrice: '161', zip: 'x' }).sort()).toEqual(['lowestPrice', 'zip'])
   })
+  it('asks for the name of an unlisted service, and forgets it when a listed one is chosen', () => {
+    const custom = (customService: string, service = 'other') => shopInput.safeParse({ ...typed, service, customService })
+    expect(custom('  Deck staining & sealing ').data).toMatchObject({ service: 'other', customService: 'Deck staining & sealing' })
+    expect(custom('Déneigement').success).toBe(true)
+    for (const bad of ['', '   ', 'x', '12', 'a'.repeat(41), '<b>Decks</b>', 'Decks\nand more', '{{ person.email }}', 'https://x.test']) expect(custom(bad).error?.issues.map((i) => i.path[0]), bad).toEqual(['customService'])
+    expect(custom('Deck staining', 'plumbing').data).toMatchObject({ service: 'plumbing', customService: null })
+    expect(shopInput.safeParse({ ...typed, service: 'other', customService: undefined }).success).toBe(false)
+  })
+  it('keeps the minutes saved between 0 and less than one job', () => {
+    expect(errorsFor({ setupMinutesSaved: '0' })).toEqual([])
+    expect(errorsFor({ setupMinutesSaved: '44' })).toEqual([])
+    for (const bad of ['45', '61', '-1', '', '2.5']) expect(errorsFor({ setupMinutesSaved: bad })[0], bad).toBe('setupMinutesSaved')
+  })
   it('refuses a short password', () => {
     expect(ownerInput.safeParse({ name: 'A', email: 'a@demo.test', password: 'short' }).success).toBe(false)
   })
@@ -66,9 +79,10 @@ describe('creating a shop', () => {
     expect((await create({ email: 'sal@example.com' })).isSimulated).toBe(false)
   })
   it('refuses an email that is taken and changes nothing', async () => {
+    const shops = db.select().from(s.business).all()
     expect(await createOwnerWithShop(db, { ...owner, email: 'dev@demo.test' }, input, place)).toBe('email_taken')
     expect(db.select().from(s.user).where(eq(s.user.email, 'dev@demo.test')).get()!.role).toBe('homeowner')
-    expect(db.select().from(s.business).all()).toHaveLength(1)
+    expect(db.select().from(s.business).all()).toEqual(shops)
   })
   it('leaves no account behind when the shop cannot be saved', async () => {
     await expect(createOwnerWithShop(db, owner, { ...input, lowestPrice: 999 }, place)).rejects.toThrow()
@@ -84,6 +98,12 @@ describe('creating a shop', () => {
 })
 
 describe('changing a shop', () => {
+  it('saves and clears a typed service', async () => {
+    const other = shopInput.parse({ ...typed, service: 'other', customService: 'Deck staining' })
+    const shop = (await createOwnerWithShop(db, owner, other, place)) as Business
+    expect(shop).toMatchObject({ service: 'other', customService: 'Deck staining', setupMinutesSaved: 10 })
+    expect(updateShop(db, shop.ownerId, input, null)).toMatchObject({ service: 'window-washing', customService: null })
+  })
   it('changes only the owner’s shop, moves it with the address, and leaves published prices alone', async () => {
     const shop = await create()
     const maria = db.select().from(s.business).where(eq(s.business.ownerId, 'demo-maria')).get()!

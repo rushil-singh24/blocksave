@@ -5,7 +5,7 @@ import { notFound, redirect } from 'next/navigation'
 import { z } from 'zod'
 import { requireBusiness } from '@/server/auth'
 import { db } from '@/server/db'
-import { tick } from '@/server/runtime'
+import { site, tick } from '@/server/runtime'
 import { completeDeal } from '@/server/services/results'
 
 const servedInput = z.object({ dealId: z.string().min(1), joinIds: z.array(z.string()).max(12) })
@@ -19,7 +19,7 @@ export async function completeAction(_: string | null, form: FormData): Promise<
   const shop = await requireBusiness()
   const input = servedInput.safeParse({ dealId: form.get('dealId'), joinIds: form.getAll('joinId') })
   if (!input.success) return PROBLEM.nobody
-  const result = completeDeal(db, shop.id, input.data.dealId, input.data.joinIds)
+  const result = completeDeal(db, site, shop.id, input.data.dealId, input.data.joinIds)
   if (!result.ok) {
     if (result.reason === 'not_found') notFound()
     return PROBLEM[result.reason]

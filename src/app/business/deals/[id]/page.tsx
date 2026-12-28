@@ -13,7 +13,7 @@ import { requireBusiness } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { site } from '@/server/runtime'
 import { activeJoins, areasOf, dealUrl, membersOf, pricesFor } from '@/server/services/deals'
-import { advanceAction, simulateAction } from '../../actions'
+import { advanceAction, remindAction, simulateAction } from '../../actions'
 import { BlockMap, CopyLink, KeepFresh } from './live'
 
 export const metadata: Metadata = { title: 'Block' }
@@ -48,10 +48,10 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
         <section>
           <h2 className="text-xl">Homes on this block</h2>
-          {customer && <p className="mt-1 text-slate">Your customer, plus {joined === 0 ? 'nobody else yet' : `${plural(joined, 'neighbor')} who joined`}. They all pay the same price.</p>}
+          {customer && joined > 0 && <p className="mt-1 text-slate">Your customer, plus {plural(joined, 'neighbor')} who joined. They all pay the same price.</p>}
           <ul className="mt-3 flex flex-col border-t-2 border-asphalt">
             {joined === 0 && <li className={`py-4 ${customer ? 'order-last' : ''}`}>{deal.state === 'open' ? 'Nobody has joined yet. You will see each address here when they do.' : 'Nobody joined.'}</li>}
-            {joins.map((j, i) => <li key={j.id} className="grid grid-cols-[2.25rem_1fr] gap-x-2 border-b sm:grid-cols-[2.25rem_1fr_auto] border-curb py-3"><span className="font-sign text-xl leading-tight font-black tabular-nums text-sign">{i + 1}</span><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate max-sm:col-start-2">{CAME_FROM[j.channel]}</span></li>)}
+            {joins.map((j, i) => <li key={j.id} className="grid grid-cols-[2.25rem_1fr] gap-x-2 border-b border-curb py-3 sm:grid-cols-[2.25rem_1fr_auto]"><span className="font-sign text-xl leading-tight font-black tabular-nums text-sign">{i + 1}</span><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate max-sm:col-start-2">{CAME_FROM[j.channel]}</span></li>)}
           </ul>
         </section>
         <section className="space-y-6">
@@ -63,7 +63,12 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             {deal.state === 'open' && <div className="mt-3"><CopyLink url={url} /></div>}
             {deal.state === 'open' && customer && <p className="mt-3">Send it to {customer.name} to pass on. When a neighbor joins, {customer.name} pays less too.</p>}
             <ul className="mt-3 text-slate">
-              {areas.map((a) => <li key={a.id} className="break-words">{areas.length > 1 ? `Flyer link, ${a.label.split(',')[0]}` : 'Flyer link'}: <Link prefetch={false} href={`${site.appUrl}/f/${a.code}`} className="text-sign underline">{`${site.appUrl}/f/${a.code}`}</Link></li>)}
+              {areas.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-x-4">
+                  <Link href={`/business/deals/${deal.id}/flyer${a.id === deal.areaId ? '' : `?area=${a.id}`}`} className="inline-flex min-h-11 items-center font-semibold text-sign underline underline-offset-4">Flyer for {a.label.split(',')[0]}</Link>
+                  <span>Its link: <Link prefetch={false} href={`${site.appUrl}/f/${a.code}`} className="text-sign underline">/f/{a.code}</Link></span>
+                </li>
+              ))}
             </ul>
           </div>
           {deal.isSimulated && deal.state === 'open' && (
@@ -73,6 +78,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               <p className="mt-1 mb-4 text-slate">Stand in for real neighbors and real waiting.</p>
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" formAction={simulateAction}>Simulate neighbors</Button>
+                <Button type="submit" formAction={remindAction}>Send reminders now</Button>
                 <Button type="submit" formAction={advanceAction}>Advance to cutoff</Button>
               </div>
             </form>

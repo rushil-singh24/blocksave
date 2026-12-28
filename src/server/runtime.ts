@@ -7,6 +7,7 @@ import { db } from './db'
 import { env } from './env'
 import { closeDueDeals, type Site } from './services/deals'
 import { drainOutbox } from './services/outbox'
+import { queueReminders } from './services/reminders'
 
 export const site: Site = { appUrl: env.appUrl, authSecret: env.authSecret }
 export const routing = routingProvider(env.openRouteServiceApiKey)
@@ -16,12 +17,13 @@ export const gateway: MessagingGateway = env.klaviyoApiKey ? klaviyoGateway(klav
 
 let running = false
 
-/** Settles deals past their cutoff, then sends whatever is waiting. */
+/** Settles deals past their cutoff, reminds people about blocks that close soon, then sends whatever is waiting. */
 export async function tick() {
   if (running) return
   running = true
   try {
     closeDueDeals(db, site)
+    queueReminders(db, site)
     await drainOutbox(db, gateway)
   } finally {
     running = false

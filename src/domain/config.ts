@@ -24,6 +24,8 @@ export const MIN_ALERTS_TO_COMPARE = 10
 export const MIN_FLYERS_TO_COMPARE = 50
 /** Below this many sign-ups a business sees "fewer than 5". */
 export const PRIVACY_FLOOR = 5
+/** Combined totals are shown only when they mix at least this many companies besides the one looking. */
+export const MIN_COMPANIES_TO_SHOW = 3
 
 export const DRIVING = {
   milesPerHour: 22,
@@ -35,6 +37,8 @@ export const DRIVING = {
 
 export const ALERT_FATIGUE = { received: 3, days: 60 } as const
 export const ENGAGED_DAYS = 90
+/** One reminder about a day before a block closes, but not to someone who only just looked, and not when it is too late to act on. */
+export const REMINDER = { hoursBefore: 24, hoursAfterLooking: 6, stopHoursBefore: 2 } as const
 export const PAPER = { flyersPerHome: 0.5, step: 25 } as const
 /** A joiner can be this far from the middle of the deal's area. */
 export const MAX_JOIN_MILES = 1

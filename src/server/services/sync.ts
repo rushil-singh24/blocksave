@@ -2,7 +2,7 @@ import { and, eq, gte, inArray } from 'drizzle-orm'
 import type { MessagingGateway } from '@/integrations/messaging/types'
 import type { RoutingProvider } from '@/integrations/routing/provider'
 import type { Db } from '../db/client'
-import { business, consent, deal, engagement, homeowner, rankSnapshot, syncCursor } from '../db/schema'
+import { account, business, consent, deal, engagement, homeowner, rankSnapshot, syncCursor } from '../db/schema'
 import { getInsights } from './insights'
 
 const CURSOR = 'engagement'
@@ -22,8 +22,9 @@ export async function syncEngagement(db: Db, gateway: MessagingGateway, provider
   const fresh = events.filter((e) => areaOf.has(e.homeownerId) && !seen.has(e.id) && (!e.dealId || deals.has(e.dealId)))
 
   // Remember where everything stood before this news, so the screen can explain what moved.
+  // Sample companies have no login, so nobody would see theirs, and ranking them would use up drive time lookups.
   const standings = fresh.length
-    ? await Promise.all(db.select().from(business).all().map(async (b) => ({ businessId: b.id, areas: (await getInsights(db, provider, b, now)).areas })))
+    ? await Promise.all(db.select().from(business).where(inArray(business.ownerId, db.select({ id: account.userId }).from(account))).all().map(async (b) => ({ businessId: b.id, areas: (await getInsights(db, provider, b, now)).areas })))
     : []
 
   // Someone who has just agreed again may still look unsubscribed until Klaviyo catches up.

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { inputClass } from '@/components/field'
-import { money } from '@/components/format'
+import { money, rangeLabel } from '@/components/format'
 import { centsFrom } from '@/domain/money'
 import { rangeStarts, type PriceLevel, type PricingInput } from '@/domain/pricing'
 import { earningsCents } from '@/domain/ranking'
@@ -45,22 +45,22 @@ export function Prices({ suggested, boxes, typed, onType, onReset, problem, pric
       <div>
         <table className="w-full text-right tabular-nums">
           <thead className="text-sm text-slate">
-            <tr className="border-b border-control"><th scope="col" className="py-2 text-left font-semibold">Homes</th><th scope="col" className="font-semibold max-sm:hidden">Suggested</th><th scope="col" className="font-semibold">Your price</th><th scope="col" className="font-semibold">Day earns, after crew time</th></tr>
+            <tr className="border-b border-control"><th scope="col" className="py-2 text-left font-semibold">Block size</th><th scope="col" className="font-semibold max-sm:hidden">Suggested</th><th scope="col" className="font-semibold">Your price</th><th scope="col" className="font-semibold">Day earns, after crew time</th></tr>
           </thead>
           <tbody>
             {starts.map((from, i) => {
               const to = (starts[i + 1] ?? suggested.length + 1) - 1
-              const range = from === to ? `${from}` : `${from} to ${to}`
+              const range = rangeLabel({ from, to })
               const price = cents[i] ?? null
               const isRise = price !== null && i > 0 && cents[i - 1] != null && price > cents[i - 1]!
               const low = price === null ? null : earns(from, price), high = price === null ? null : earns(to, price)
               return (
                 <tr key={from} className="border-b border-curb">
-                  <th scope="row" className="py-1.5 text-left font-semibold">{range}{minHomes >= from && minHomes <= to && <span className="text-sm font-normal text-slate max-sm:block"> {from === to ? '(minimum)' : `(minimum ${minHomes})`}</span>}</th>
+                  <th scope="row" className="py-1.5 text-left font-semibold whitespace-nowrap">{range}{minHomes >= from && minHomes <= to && <span className="text-sm font-normal text-slate max-sm:block"> {from === to ? '(minimum)' : `(minimum ${minHomes})`}</span>}</th>
                   <td className="max-sm:hidden">{money(suggested[from - 1]!.priceCents)}</td>
                   <td className="py-1.5 pl-3">
                     <span className="inline-flex items-center gap-1.5"><span aria-hidden="true">$</span>
-                      <input name="price" inputMode="decimal" autoComplete="off" value={boxes[i]} onChange={(e) => onType(from, e.target.value)} aria-label={`Price in dollars for ${range} ${range === '1' ? 'home' : 'homes'}`}
+                      <input name="price" inputMode="numeric" autoComplete="off" value={boxes[i]} onChange={(e) => onType(from, e.target.value)} aria-label={`Price in dollars for ${range}`}
                         aria-invalid={price === null || isRise ? true : undefined} aria-describedby={problem ? 'price-problem' : undefined} className={`${inputClass} w-24! text-right ${typed[from] === undefined ? '' : 'font-bold'}`} />
                     </span>
                     {typed[from] !== undefined && <span className="block text-sm whitespace-nowrap text-slate sm:hidden">Suggested {money(suggested[from - 1]!.priceCents)}</span>}

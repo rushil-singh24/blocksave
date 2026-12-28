@@ -37,6 +37,9 @@ export function showTime(time: string): string {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
 
+export const showShortDate = (date: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
+
 /** Mondays of the next `count` weeks that still leave time to send alerts and collect joins. */
 export function planningWeeks(today: string, count: number, leadDays: number): string[] {
   const first = weekOf(today).start

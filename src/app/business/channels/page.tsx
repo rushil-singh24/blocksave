@@ -39,9 +39,10 @@ export default async function ChannelsPage() {
   const areas = channelsByArea(db, shop.id)
   return (
     <div className="max-w-3xl">
-      <h1 className="pt-6 text-2xl sm:text-3xl">Email or flyers</h1>
+      <Link href="/business/dashboard" className="mt-2 inline-flex min-h-11 items-center font-semibold text-sign underline underline-offset-4">Back to dashboard</Link>
+      <h1 className="pt-2 text-2xl sm:text-3xl">Email or flyers</h1>
       <p className="mt-2 mb-6 max-w-[60ch] text-slate">Which one brings homes to your blocks, neighborhood by neighborhood.{shop.isSimulated && ' These are simulated results.'}</p>
-      {areas.length === 0 ? <p className="border-t-2 border-asphalt py-6">Nothing to compare yet. <Link href="/business" className="font-semibold text-sign underline">Pick a neighborhood</Link> to open your first block.</p> : (
+      {areas.length === 0 ? <p className="border-t-2 border-asphalt py-6">Nothing to compare yet. <Link href="/business" className="font-semibold text-sign underline">Go to your calendar</Link> to open your first block.</p> : (
         <table className="w-full border-collapse max-sm:text-sm">
           <caption className="sr-only">Alerts and flyers sent, scanned and joined, by neighborhood</caption>
           <thead className="border-b-2 border-asphalt text-sm text-slate">
@@ -53,7 +54,7 @@ export default async function ChannelsPage() {
           {areas.map((a) => <Area key={a.areaId} area={a} />)}
         </table>
       )}
-      <p className="mt-6 max-w-[70ch] text-sm text-slate">We give a rate after {MIN_ALERTS_TO_COMPARE} alerts or {MIN_FLYERS_TO_COMPARE} flyers, and name a winner only when the gap is unlikely to be chance. Blocks with fewer than 5 alerts are left out of the email rows, to protect privacy. Join rate is homes joined for each alert or flyer. It does not count what printing costs.</p>
+      <p className="mt-6 max-w-[70ch] text-sm text-slate">We give a rate after {MIN_ALERTS_TO_COMPARE} alerts or {MIN_FLYERS_TO_COMPARE} flyers, and name a winner only when the gap is unlikely to be chance. Blocks with fewer than 5 alerts are left out of the email rows, to protect privacy. A customer you booked outside BlockSave is not counted. Join rate is homes joined for each alert or flyer. It does not count what printing costs.</p>
     </div>
   )
 }
