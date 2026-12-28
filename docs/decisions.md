@@ -35,3 +35,15 @@
 | 2026-12-27 | QR codes are drawn by `uqr` (MIT) as SVG | No dependencies, and vectors print sharply |
 | 2026-12-27 | Maria picks the number 3 neighborhood in the demo | It lets the ranking visibly change, which is the point of the app |
 | 2026-12-27 | The map can be shaded by sign-ups, never by addresses | Shows interest without revealing a home before it joins |
+| 2026-12-27 | Signup refuses an email that is already in use, and attaches nothing | There is no email verification, so the person has not shown the address is theirs |
+| 2026-12-27 | Signup writes the account, home or shop, and consent in one transaction | A failure never leaves a half-made account |
+| 2026-12-27 | Only a person's newest choice about email is sent to Klaviyo, and a stop is retried until it works | An older request must never undo a newer one |
+| 2026-12-27 | Stopping also ends booking emails, and the page says so | That is how a Klaviyo unsubscribe works |
+| 2026-12-27 | Visits from a homeowner's own page count as links, not email | Otherwise the email response rate would be too high |
+| 2026-12-27 | A new shop loads up to 12 nearby areas from the free Census services | Shops outside the demo area need neighborhoods too. Setup still succeeds if this fails |
+| 2026-12-27 | Sign-up shading uses fixed bands, and under 5 is one plain band | A shade always means the same thing, and small counts stay hidden |
+| 2026-12-27 | Flyers print no join count | It would be out of date as soon as someone joins |
+| 2026-12-27 | The discount is measured from the block's first price, not today's shop price | Later price changes must not rewrite past results |
+| 2026-12-27 | Email or flyers is called better only when the likely ranges do not overlap | Small samples should not produce confident advice |
+| 2026-12-27 | Blocks with 1 to 4 alerts are left out of email totals | Nobody can subtract to find a hidden count |
+| 2026-12-27 | Completed blocks still fill their week in the planner | Finishing a day early should not make that week look free |

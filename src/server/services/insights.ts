@@ -42,7 +42,7 @@ export interface PlanningWeek {
 /** The weeks an owner can plan, with what is already booked in each. */
 export function upcomingWeeks(db: Db, businessId: string, now = new Date()): PlanningWeek[] {
   const deals = db.select({ dealId: deal.id, label: area.label, state: deal.state, date: deal.serviceDate }).from(deal).innerJoin(area, eq(area.id, deal.areaId))
-    .where(and(eq(deal.businessId, businessId), inArray(deal.state, ['open', 'confirmed']))).orderBy(deal.serviceDate).all()
+    .where(and(eq(deal.businessId, businessId), inArray(deal.state, ['open', 'confirmed', 'completed']))).orderBy(deal.serviceDate).all()
   return planningWeeks(localDate(now), PLANNING.weeks, PLANNING.leadDays).map((monday) => ({
     monday, workDay: workDay(monday),
     booked: deals.filter((d) => weekOf(d.date).start === monday).map(({ dealId, label, state }) => ({ dealId, label, state })),
