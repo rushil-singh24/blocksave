@@ -23,13 +23,13 @@ interface Props {
 }
 
 const load = cache((slug: string) =>
-  db.select({ deal: schema.deal, shop: { name: schema.business.name, service: schema.business.service }, label: schema.area.label }).from(schema.deal)
+  db.select({ deal: schema.deal, shop: { name: schema.business.name, service: schema.business.service, customService: schema.business.customService }, label: schema.area.label }).from(schema.deal)
     .innerJoin(schema.business, eq(schema.business.id, schema.deal.businessId)).innerJoin(schema.area, eq(schema.area.id, schema.deal.areaId)).where(eq(schema.deal.slug, slug)).get())
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = load((await params).slug)
   // Personal links carry a token, so this page never passes its address to other sites.
-  return { title: found ? `${serviceName(found.shop.service)} on ${found.label}` : 'Not found', referrer: 'no-referrer', robots: { index: false } }
+  return { title: found ? `${serviceName(found.shop.service, found.shop.customService)} on ${found.label}` : 'Not found', referrer: 'no-referrer', robots: { index: false } }
 }
 
 const CLOSED = {
@@ -59,7 +59,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
     <>
       <SiteHeader tagline />
       <main className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
-        <h1 className="mt-4 text-2xl sm:text-3xl">{serviceName(shop.service)} on {label}</h1>
+        <h1 className="mt-4 text-2xl sm:text-3xl">{serviceName(shop.service, shop.customService)} on {label}</h1>
         <p className="mt-3 text-lg">{shop.name} will be on your street on <strong>{showDate(deal.serviceDate)}</strong>, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}.</p>
 
         <div className="mt-8"><StreetStrip prices={prices} homesJoined={joins.length} peakHomes={deal.peakHomes} /></div>

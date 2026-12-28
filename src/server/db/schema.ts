@@ -8,6 +8,8 @@ const flag = (name: string) => integer(name, { mode: 'boolean' }).notNull().defa
 
 export const DEAL_STATES = ['draft', 'open', 'confirmed', 'completed', 'not_filled', 'cancelled'] as const
 export const CHANNELS = ['email', 'flyer', 'link'] as const
+/** `customer` is a home that booked with the business directly, outside BlockSave. */
+export const JOIN_CHANNELS = [...CHANNELS, 'customer'] as const
 
 /* ---------- Accounts (tables owned by Better Auth) ---------- */
 
@@ -95,9 +97,13 @@ export const business = sqliteTable('business', {
   ownerId: text('owner_id').notNull().unique().references(() => user.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   service: text('service').notNull(),
+  /** What the owner typed when their service is `other`. */
+  customService: text('custom_service'),
   basePriceCents: integer('base_price_cents').notNull(),
   lowestPriceCents: integer('lowest_price_cents').notNull(),
   minutesPerJob: integer('minutes_per_job').notNull(),
+  /** Work saved on each extra home when jobs are close together, such as unloading once. */
+  setupMinutesSaved: integer('setup_minutes_saved').notNull().default(0),
   crewCostPerHourCents: integer('crew_cost_per_hour_cents').notNull(),
   baseAddress: text('base_address').notNull(),
   baseLat: real('base_lat').notNull(),
@@ -187,7 +193,8 @@ export const dealPrice = sqliteTable('deal_price', {
 export const dealJoin = sqliteTable('deal_join', {
   id: id(),
   dealId: text('deal_id').notNull().references(() => deal.id, { onDelete: 'cascade' }),
-  homeownerId: text('homeowner_id').notNull().references(() => homeowner.id),
+  /** Null for a customer the business booked itself. They never agreed to hear from us, so nothing about them goes to Klaviyo. */
+  homeownerId: text('homeowner_id').references(() => homeowner.id),
   /** Normalized address, so two people in one home cannot book twice. */
   homeKey: text('home_key').notNull(),
   /** Where the crew goes. Kept here so a join never edits someone's saved profile. */
@@ -196,13 +203,31 @@ export const dealJoin = sqliteTable('deal_join', {
   lat: real('lat').notNull(),
   lon: real('lon').notNull(),
   wantsUpdates: flag('wants_updates'),
-  channel: text('channel', { enum: CHANNELS }).notNull(),
+  channel: text('channel', { enum: JOIN_CHANNELS }).notNull(),
   cancelledAt: time('cancelled_at'),
   servedAt: time('served_at'),
   createdAt: createdAt(),
 }, (t) => [
   uniqueIndex('one_active_join_per_home').on(t.dealId, t.homeKey).where(sql`${t.cancelledAt} is null`),
 ])
+
+/** Work the business booked outside BlockSave. A block can be opened around it. */
+export const job = sqliteTable('job', {
+  id: id(),
+  businessId: text('business_id').notNull().references(() => business.id, { onDelete: 'cascade' }),
+  customerName: text('customer_name').notNull(),
+  address: text('address').notNull(),
+  lat: real('lat').notNull(),
+  lon: real('lon').notNull(),
+  areaId: text('area_id').notNull().references(() => area.id),
+  serviceDate: text('service_date').notNull(), // YYYY-MM-DD, local to the business
+  windowStart: text('window_start').notNull(), // HH:MM
+  windowEnd: text('window_end').notNull(),
+  /** The block opened around this job, if any. */
+  dealId: text('deal_id').references(() => deal.id, { onDelete: 'set null' }),
+  isSimulated: flag('is_simulated'),
+  createdAt: createdAt(),
+}, (t) => [index('job_business').on(t.businessId, t.serviceDate)])
 
 /** One row per homeowner matched when a deal is published. */
 export const dealAlert = sqliteTable('deal_alert', {
@@ -211,6 +236,7 @@ export const dealAlert = sqliteTable('deal_alert', {
   createdAt: createdAt(),
 }, (t) => [primaryKey({ columns: [t.dealId, t.homeownerId] })])
 
+/** One per neighborhood a deal is offered to, so these rows are also the list of those neighborhoods. */
 export const flyerBatch = sqliteTable('flyer_batch', {
   id: id(),
   code: text('code').notNull().unique(),

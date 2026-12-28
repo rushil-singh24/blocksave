@@ -5,7 +5,7 @@ import { milesBetween } from '@/domain/geo'
 import { METRICS, SUBSCRIBE } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, business, consent, deal, dealJoin, homeowner, homeownerService } from '../db/schema'
-import { activeJoins, currentPrice, dealFacts, dealUrl, pricesFor, streetFor, type Site } from './deals'
+import { activeJoins, areasOf, currentPrice, dealFacts, dealUrl, membersOf, pricesFor, streetFor, type Site } from './deals'
 import { enqueue, type NewEvent } from './outbox'
 import { homeAddress, normalizeAddress, type Place } from './places'
 
@@ -51,10 +51,10 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
       : { name: joiner.name, address: homeAddress(joiner.place.matchedAddress, joiner.address), lat: joiner.place.lat, lon: joiner.place.lon, areaId: joiner.place.areaId }
     const homeKey = normalizeAddress(home.address)
 
-    if (joins.some((j) => j.homeKey === homeKey || j.homeownerId === known?.id)) return { ok: false, reason: 'duplicate' }
+    if (joins.some((j) => j.homeKey === homeKey || (known && j.homeownerId === known.id))) return { ok: false, reason: 'duplicate' }
     if (joins.length >= d.maxHomes) return { ok: false, reason: 'full' }
     const center = tx.select({ lat: area.lat, lon: area.lon }).from(area).where(eq(area.id, d.areaId)).get()!
-    if (home.areaId !== d.areaId && milesBetween(home, center) > MAX_JOIN_MILES) return { ok: false, reason: 'too_far' }
+    if (!areasOf(db, d).some((a) => a.id === home.areaId) && milesBetween(home, center) > MAX_JOIN_MILES) return { ok: false, reason: 'too_far' }
 
     let person = known
     if (!('homeownerId' in joiner)) {
@@ -95,7 +95,7 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
     }]
     if (channel === 'flyer') events.push({ id: `flyer-scanned:${dealId}:${homeownerId}`, metric: METRICS.flyerScanned, homeownerId, dealId, properties: { ...facts, source: 'flyer' } })
     if (priceCents < oldPrice) {
-      for (const j of joins) {
+      for (const j of membersOf(joins)) {
         if (j.wantsUpdates) events.push({ id: `price-dropped:${j.id}:${priceCents}`, metric: METRICS.priceDropped, homeownerId: j.homeownerId, dealId, properties: { ...facts, old_price: oldPrice / 100, new_price: priceCents / 100, homes_joined: homesJoined, email_ok: true, street: streetFor(prices, homesJoined, peakHomes), link: dealUrl(site, d, j.homeownerId) } })
       }
     }

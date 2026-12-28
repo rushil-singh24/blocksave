@@ -27,7 +27,7 @@ export function channelsByArea(db: Db, businessId: string): AreaChannels[] {
     if (alerted.size >= PRIVACY_FLOOR) {
       counts.alerts += alerted.size
       // Only people who were alerted, so a forwarded email cannot push the rate past 100%.
-      counts.emailJoins += joins.filter((j) => j.channel === 'email' && alerted.has(j.homeownerId)).length
+      counts.emailJoins += joins.filter((j) => j.channel === 'email' && j.homeownerId !== null && alerted.has(j.homeownerId)).length
     } else if (alerted.size > 0) place.hasSmallBlock = true
     for (const f of db.select({ n: flyerBatch.handedOut }).from(flyerBatch).where(eq(flyerBatch.dealId, d.id)).all()) counts.flyers += f.n
     counts.flyerScans += db.select({ n: count() }).from(visit).where(and(eq(visit.dealId, d.id), eq(visit.channel, 'flyer'))).get()!.n

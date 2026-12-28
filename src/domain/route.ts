@@ -48,10 +48,10 @@ export function planRoute<T extends Point>(base: Point, stops: T[], cost: Cost =
 }
 
 /** Minutes after midnight that the crew reaches each stop. The window starts at the first home. */
-export function arrivalTimes(stops: Point[], startMinute: number, minutesPerJob: number, minutesPerStop: number, cost: Cost = estimateDriveMinutes): number[] {
+export function arrivalTimes(stops: Point[], startMinute: number, minutesPerJob: number, minutesPerStop: number, setupMinutesSaved = 0, cost: Cost = estimateDriveMinutes): number[] {
   let clock = startMinute
   return stops.map((stop, i) => {
-    if (i > 0) clock += minutesPerJob + minutesPerStop + cost(stops[i - 1]!, stop)
+    if (i > 0) clock += (i === 1 ? minutesPerJob : Math.max(0, minutesPerJob - setupMinutesSaved)) + minutesPerStop + cost(stops[i - 1]!, stop)
     return Math.round(clock)
   })
 }

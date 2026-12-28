@@ -18,7 +18,7 @@ import { BlockMap, KeepFresh } from './live'
 
 export const metadata: Metadata = { title: 'Block' }
 
-const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link' } as const
+const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link', customer: 'Your customer' } as const
 
 export default async function DealPage({ params }: { params: Promise<{ id: string }> }) {
   const shop = await requireBusiness()

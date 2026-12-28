@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { discountPerHomeCents, priceTable, type PricingInput } from './pricing'
+import { discountPerHomeCents, priceRanges, priceTable, savedMinutes, withOwnPrices, type PricingInput } from './pricing'
 
 const input = (over: Partial<PricingInput> = {}): PricingInput => ({
   basePriceCents: 14000, lowestPriceCents: 1000, crewCostPerHourCents: 6000,
@@ -30,5 +30,30 @@ describe('pricing', () => {
 
   it('gives no discount when homes are farther apart than the base is', () => {
     expect(discountPerHomeCents(5, input({ roundTripMinutes: 3, hopMinutes: 8 }))).toBe(0)
+  })
+
+  it('holds one price across each range, and never gives away more than was saved', () => {
+    const shop = input({ basePriceCents: 18900, lowestPriceCents: 10900, crewCostPerHourCents: 13000, roundTripMinutes: 54, customerShare: 0.7 })
+    const table = priceTable(8, shop)
+    expect(priceRanges(table).map((r) => [r.from, r.to])).toEqual([[1, 1], [2, 2], [3, 4], [5, 7], [8, 8]])
+    for (const p of table) {
+      const saved = (savedMinutes(p.homes, shop) * shop.crewCostPerHourCents) / 60
+      expect(p.homes * (shop.basePriceCents - p.priceCents)).toBeLessThanOrEqual(saved * shop.customerShare + 1e-6)
+    }
+  })
+
+  it('counts setup saved on every home after the first', () => {
+    expect(savedMinutes(4, input({ setupMinutesSaved: 5 }))).toBe(3 * 27 + 3 * 5)
+    expect(savedMinutes(1, input({ setupMinutesSaved: 5 }))).toBe(0)
+  })
+
+  it('takes the owner’s prices, one per range, and refuses ones that rise', () => {
+    const table = priceTable(6, input())
+    expect(priceRanges(withOwnPrices(table, [14000, 12000, 11000, 9900]) as typeof table)).toEqual([
+      { from: 1, to: 1, priceCents: 14000 }, { from: 2, to: 2, priceCents: 12000 }, { from: 3, to: 4, priceCents: 11000 }, { from: 5, to: 6, priceCents: 9900 },
+    ])
+    expect(withOwnPrices(table, [14000, 12000, 12500, 9900])).toMatch(/cannot go up/)
+    expect(withOwnPrices(table, [14000, 12000])).toMatch(/every range/)
+    expect(withOwnPrices(table, [14000, 12000, 11000, 0])).toMatch(/every range/)
   })
 })

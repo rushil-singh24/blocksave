@@ -47,3 +47,10 @@
 | 2026-12-27 | Email or flyers is called better only when the likely ranges do not overlap | Small samples should not produce confident advice |
 | 2026-12-27 | Blocks with 1 to 4 alerts are left out of email totals | Nobody can subtract to find a hidden count |
 | 2026-12-27 | Completed blocks still fill their week in the planner | Finishing a day early should not make that week look free |
+| 2026-12-27 | Everyone on a block pays the same price, including a customer the business booked elsewhere | Owner's choice. That first customer then has a reason to tell neighbors |
+| 2026-12-27 | An outside customer is a home on the block with no homeowner record | They never agreed to hear from BlockSave, so nothing about them can reach Klaviyo |
+| 2026-12-27 | A block around an existing job needs only one neighbor by default | The crew is going there anyway |
+| 2026-12-27 | Prices change at 1, 2, 3, 5 and 8 homes | Later steps were only a dollar or two. A range uses the discount its smallest size earned, so it never gives away more than was saved |
+| 2026-12-27 | Savings include setup time as well as driving | Unloading once is a real saving. The owner enters the minutes |
+| 2026-12-27 | The owner can replace the suggested prices, but prices can never rise as homes join | It is their business, and homeowners are promised the price only goes down |
+| 2026-12-27 | One block can cover up to 5 nearby neighborhoods with one shared price | Every join helps everyone. Farther homes save less driving, so the suggested discount shrinks |

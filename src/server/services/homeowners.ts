@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
-import { SERVICES, type Service } from '@/domain/services'
+import { SERVICE_KEYS, type Service } from '@/domain/services'
 import { METRICS, SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
-import { account, area, business, consent, deal, dealJoin, homeowner, homeownerService, outbox, user } from '../db/schema'
+import { account, area, business, consent, deal, dealJoin, flyerBatch, homeowner, homeownerService, outbox, user } from '../db/schema'
 import { activeJoins, currentPrice, pricesFor, type Deal } from './deals'
 import { ALERT_CONSENT, cancelJoin, newJoiner } from './joins'
 import { enqueue, type Tx } from './outbox'
@@ -11,7 +11,7 @@ import { homeAddress, type Place } from './places'
 
 export type Homeowner = typeof homeowner.$inferSelect
 
-export const SERVICE_SLUGS = Object.keys(SERVICES) as Service[]
+export const SERVICE_SLUGS = SERVICE_KEYS
 
 export const servicesInput = z.array(z.enum(SERVICE_SLUGS)).min(1, 'Choose at least one service')
 
@@ -114,7 +114,7 @@ function summary(db: Db, d: Deal) {
   return { homes, spots: Math.max(0, d.maxHomes - homes), priceCents: currentPrice(prices, d.peakHomes), joinPriceCents: currentPrice(prices, Math.max(d.peakHomes, homes + 1)) }
 }
 
-const dealColumns = { deal, shop: business.name, service: business.service, label: area.label }
+const dealColumns = { deal, shop: business.name, service: business.service, customService: business.customService, label: area.label }
 
 /** Blocks this person can join now, and the ones they are in. */
 export function blocksFor(db: Db, person: Homeowner, now = new Date()) {
@@ -125,7 +125,7 @@ export function blocksFor(db: Db, person: Homeowner, now = new Date()) {
   const mine = new Set(joined.map((j) => j.deal.id))
   const nearby = db.select(dealColumns).from(deal)
     .innerJoin(business, eq(business.id, deal.businessId)).innerJoin(area, eq(area.id, deal.areaId))
-    .where(and(eq(deal.areaId, person.areaId), eq(deal.state, 'open'), gt(deal.cutoffAt, now), inArray(business.service, servicesFor(db, person.id)))).orderBy(asc(deal.serviceDate)).all()
+    .where(and(inArray(deal.id, db.select({ id: flyerBatch.dealId }).from(flyerBatch).where(eq(flyerBatch.areaId, person.areaId))), eq(deal.state, 'open'), gt(deal.cutoffAt, now), inArray(business.service, servicesFor(db, person.id)))).orderBy(asc(deal.serviceDate)).all()
     .filter((row) => !mine.has(row.deal.id)).map((row) => ({ ...row, ...summary(db, row.deal) }))
   return { nearby, joined }
 }

@@ -18,7 +18,7 @@ import { showMinutes } from '@/server/services/route-plan'
 
 export const metadata: Metadata = { title: 'Results' }
 
-const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link' } as const
+const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link', customer: 'Your customer' } as const
 
 function Row({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (

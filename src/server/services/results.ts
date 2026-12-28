@@ -4,8 +4,8 @@ import { assertMove } from '@/domain/deal-state'
 import { blockFigures, lessonFrom, type Responses } from '@/domain/results'
 import { METRICS } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
-import { area, CHANNELS, deal, dealJoin, engagement } from '../db/schema'
-import { activeJoins, currentPrice, dealFacts, pricesFor, type Deal } from './deals'
+import { area, deal, dealJoin, engagement, JOIN_CHANNELS } from '../db/schema'
+import { activeJoins, currentPrice, dealFacts, membersOf, pricesFor, type Deal } from './deals'
 import { enqueue } from './outbox'
 
 /** The block, only if this business owns it. */
@@ -33,7 +33,7 @@ export function completeDeal(db: Db, businessId: string, dealId: string, joinIds
     tx.update(deal).set({ state: 'completed' }).where(eq(deal.id, dealId)).run()
     tx.update(dealJoin).set({ servedAt: now }).where(inArray(dealJoin.id, served.map((j) => j.id))).run()
     const facts = { ...dealFacts(db, d), final_price: currentPrice(pricesFor(db, dealId), d.peakHomes) / 100, homes_served: served.length }
-    enqueue(tx, served.map((j) => ({
+    enqueue(tx, membersOf(served).map((j) => ({
       id: `job-completed:${j.id}`, metric: METRICS.jobCompleted, homeownerId: j.homeownerId, dealId, properties: { ...facts, email_ok: j.wantsUpdates },
     })), now)
     return { ok: true, served: served.length }
@@ -49,7 +49,7 @@ export function blockResults(db: Db, d: Deal) {
   return {
     isFinal, homesJoined: joins.length,
     figures: blockFigures(pricesFor(db, d.id), d.peakHomes, homes),
-    channels: CHANNELS.map((channel) => ({ channel, homes: counted.filter((j) => j.channel === channel).length })),
+    channels: JOIN_CHANNELS.map((channel) => ({ channel, homes: counted.filter((j) => j.channel === channel).length })),
   }
 }
 

@@ -80,7 +80,9 @@ describe('route', () => {
     expect(planRoute(base, [{ lat: 1, lon: 1 }])).toHaveLength(1)
   })
   it('adds work, stop and drive time to each arrival', () => {
-    expect(arrivalTimes([{ lat: 0, lon: 0 }, { lat: 0, lon: 5 }], 540, 40, 2, flat)).toEqual([540, 587])
+    expect(arrivalTimes([{ lat: 0, lon: 0 }, { lat: 0, lon: 5 }], 540, 40, 2, 0, flat)).toEqual([540, 587])
+    // Setting up is quicker from the second job on, so only the third arrival moves.
+    expect(arrivalTimes([{ lat: 0, lon: 0 }, { lat: 0, lon: 5 }, { lat: 0, lon: 10 }], 540, 40, 2, 10, flat)).toEqual([540, 587, 624])
   })
 })
 

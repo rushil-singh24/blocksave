@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { DEFAULT_CUSTOMER_SHARE, PLANNING, PRIVACY_FLOOR } from '@/domain/config'
 import { localDate, planningWeeks, weekOf, workDay } from '@/domain/dates'
 import { milesBetween, type Point } from '@/domain/geo'
@@ -62,7 +62,7 @@ async function areaResponses(db: Db, provider: RoutingProvider, shop: Business, 
 
   const signedUp = tally(db.select({ areaId: homeowner.areaId, n: count() }).from(homeowner).where(eq(homeowner.alertsOn, true)).groupBy(homeowner.areaId).all())
   const lately = tally(db.select({ areaId: homeowner.areaId, n: count() }).from(homeowner).where(and(eq(homeowner.alertsOn, true), eq(homeowner.isEngaged, true))).groupBy(homeowner.areaId).all())
-  const joins = tally(db.select({ areaId: deal.areaId, n: count() }).from(dealJoin).innerJoin(deal, eq(deal.id, dealJoin.dealId)).where(isNull(dealJoin.cancelledAt)).groupBy(deal.areaId).all())
+  const joins = tally(db.select({ areaId: deal.areaId, n: count() }).from(dealJoin).innerJoin(deal, eq(deal.id, dealJoin.dealId)).where(and(isNull(dealJoin.cancelledAt), ne(dealJoin.channel, 'customer'))).groupBy(deal.areaId).all())
   const scans = tally(db.select({ areaId: visit.areaId, n: count() }).from(visit).where(eq(visit.channel, 'flyer')).groupBy(visit.areaId).all())
   const flyers = tally(db.select({ areaId: flyerBatch.areaId, n: sql<number>`sum(${flyerBatch.handedOut})` }).from(flyerBatch).groupBy(flyerBatch.areaId).all())
 

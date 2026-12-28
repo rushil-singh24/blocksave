@@ -1,4 +1,4 @@
-import { and, between, eq, inArray, isNull } from 'drizzle-orm'
+import { and, between, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import { weekOf } from '@/domain/dates'
 import type { Db } from '../db/client'
 import { deal, dealJoin, homeowner, homeownerService } from '../db/schema'
@@ -8,7 +8,7 @@ export function eligibleHomeowners(db: Db, service: string, serviceDate: string,
   const week = weekOf(serviceDate)
   const booked = new Set(
     db.select({ id: dealJoin.homeownerId }).from(dealJoin).innerJoin(deal, eq(deal.id, dealJoin.dealId))
-      .where(and(isNull(dealJoin.cancelledAt), inArray(deal.state, ['open', 'confirmed', 'completed']), between(deal.serviceDate, week.start, week.end)))
+      .where(and(isNotNull(dealJoin.homeownerId), isNull(dealJoin.cancelledAt), inArray(deal.state, ['open', 'confirmed', 'completed']), between(deal.serviceDate, week.start, week.end)))
       .all().map((r) => r.id),
   )
   return db.select({ person: homeowner }).from(homeowner).innerJoin(homeownerService, eq(homeownerService.homeownerId, homeowner.id))

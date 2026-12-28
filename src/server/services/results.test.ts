@@ -127,7 +127,7 @@ describe('results', () => {
     completeDeal(db, shop.id, d.id, joins.slice(0, 2).map((j) => j.id))
     const { isFinal, homesJoined, figures, channels } = blockResults(db, reload(d))
     expect([isFinal, homesJoined, figures.homes]).toEqual([true, 4, 2])
-    expect(channels).toEqual([{ channel: 'email', homes: 2 }, { channel: 'flyer', homes: 0 }, { channel: 'link', homes: 0 }])
+    expect(channels).toEqual([{ channel: 'email', homes: 2 }, { channel: 'flyer', homes: 0 }, { channel: 'link', homes: 0 }, { channel: 'customer', homes: 0 }])
   })
   it('says how the neighborhood changed once responses are read back', async () => {
     const d = await confirmed()

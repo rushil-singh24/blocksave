@@ -14,6 +14,7 @@ import areas from '../../../fixtures/areas.json'
 import type { Db } from '../db/client'
 import * as s from '../db/schema'
 import { personFor } from '../services/outbox'
+import { planningDate } from '../services/insights'
 import { normalizeAddress, roundTrip } from '../services/places'
 import { syncEngagement } from '../services/sync'
 
@@ -57,7 +58,7 @@ function pointInside(shape: Shape, random: () => number): Point {
 
 export function clearDatabase(db: Db) {
   db.transaction((tx) => {
-    for (const table of [s.rankSnapshot, s.syncCursor, s.engagement, s.outbox, s.visit, s.flyerBatch, s.dealAlert, s.dealJoin, s.dealPrice, s.deal,
+    for (const table of [s.rankSnapshot, s.syncCursor, s.engagement, s.outbox, s.visit, s.flyerBatch, s.dealAlert, s.job, s.dealJoin, s.dealPrice, s.deal,
       s.consent, s.homeownerService, s.homeowner, s.business, s.driveTimeCache, s.geocodeCache, s.area, s.session, s.account, s.verification, s.user]) tx.delete(table).run()
   })
 }
@@ -75,8 +76,8 @@ export async function seedDemo(db: Db, now = new Date(), gateway: MessagingGatew
   }
 
   const shop = db.insert(s.business).values({
-    id: 'demo-business', ownerId: DEMO_USERS.maria.id, name: 'Three Rivers Gutter Co.', service: SERVICE, basePriceCents: 18900, lowestPriceCents: 11900,
-    minutesPerJob: 40, crewCostPerHourCents: 13000, baseAddress: 'Simulated shop near Crafton', baseLat: 40.432, baseLon: -80.068,
+    id: 'demo-business', ownerId: DEMO_USERS.maria.id, name: 'Three Rivers Gutter Co.', service: SERVICE, basePriceCents: 18900, lowestPriceCents: 10900,
+    minutesPerJob: 40, setupMinutesSaved: 5, crewCostPerHourCents: 13000, baseAddress: 'Simulated shop near Crafton', baseLat: 40.432, baseLon: -80.068,
     serviceZip: '15217', serviceRadiusMiles: 9, homesPerDay: 8, isSimulated: true,
   }).returning().get()
 
@@ -141,6 +142,12 @@ export async function seedDemo(db: Db, now = new Date(), gateway: MessagingGatew
       }
     }
   }
+  // Maria's reason to be on Sherbrook Street: a customer who phoned her, outside BlockSave.
+  const sherbrook = areas.find((a) => a.id === SHERBROOK)!
+  db.insert(s.job).values({
+    id: 'demo-job', businessId: shop.id, customerName: 'Joan Whitfield', address: `80 Simulated House, ${sherbrook.label.split(',')[0]}, Pittsburgh, PA`,
+    ...pointInside(sherbrook.boundary as Shape, random), areaId: SHERBROOK, serviceDate: planningDate(db, shop.id, now), windowStart: '09:00', windowEnd: '11:00', isSimulated: true, createdAt: now,
+  }).run()
   if (gateway.mode === 'live') await sendHistory(db, gateway, report)
   await syncEngagement(db, gateway, estimateProvider, now)
   // The first import is the starting point, not a change to explain.

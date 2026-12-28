@@ -49,10 +49,10 @@ export default async function HomeownerPage() {
           </div>
         ) : (
           <ul>
-            {nearby.map(({ deal, shop, service, homes, spots, priceCents, joinPriceCents }) => (
+            {nearby.map(({ deal, shop, service, customService, homes, spots, priceCents, joinPriceCents }) => (
               <li key={deal.id} className="grid gap-x-8 gap-y-4 border-b border-curb py-6 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div>
-                  <h3 className="text-lg">{serviceName(service)} with {shop}</h3>
+                  <h3 className="text-lg">{serviceName(service, customService)} with {shop}</h3>
                   <p>{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}</p>
                   <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1"><PricePlate cents={priceCents} /> <span>{joinPriceCents < priceCents ? `now, or ${money(joinPriceCents)} once you join` : 'now, and it can only go down'}</span></p>
                   <p className="mt-3 text-slate">{plural(homes, 'home')} joined. {spots ? `${plural(spots, 'spot')} left.` : 'No spots left.'} Join by {cutoff(deal)}.</p>
@@ -68,11 +68,11 @@ export default async function HomeownerPage() {
         <h2 className="border-b-2 border-asphalt pb-2 text-xl">Blocks you joined</h2>
         <ul>
           {joined.length === 0 && <li className="border-b border-curb py-6">None yet. When you join a block, its date and price stay here.</li>}
-          {joined.map(({ joinId, deal, shop, service, label: place, homes, priceCents, canLeave }) => (
+          {joined.map(({ joinId, deal, shop, service, customService, label: place, homes, priceCents, canLeave }) => (
             <li key={joinId} className="border-b border-curb py-6">
               <div className="grid gap-x-8 gap-y-2 sm:grid-cols-[1fr_auto]">
                 <div>
-                  <h3 className="text-lg"><a href={dealUrl(site, deal, person.id, 'link')} className="text-sign underline-offset-4 hover:underline">{serviceName(service)} with {shop}</a></h3>
+                  <h3 className="text-lg"><a href={dealUrl(site, deal, person.id, 'link')} className="text-sign underline-offset-4 hover:underline">{serviceName(service, customService)} with {shop}</a></h3>
                   <p>{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}</p>
                   <p className="text-slate">
                     {OUTCOME[deal.state] ?? <>{plural(homes, 'home')} joined on {place}. Your price is <strong className="text-asphalt">{money(priceCents)}</strong>{deal.state === 'open' ? ' or less.' : '.'}</>}
