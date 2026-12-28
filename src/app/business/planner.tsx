@@ -2,9 +2,9 @@
 
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { buttonClass } from '@/components/button'
-import type { MapArea } from '@/components/street-map'
+import type { MapArea, MapPin } from '@/components/street-map'
 import type { Point } from '@/domain/geo'
 import { SIGNUP_BANDS, type SignupBand } from '@/domain/signups'
 
@@ -15,21 +15,31 @@ const StreetMap = dynamic(() => import('@/components/street-map').then((m) => m.
 /** Built on the server. Small sign-up counts are already hidden here, so the browser never receives them. */
 export interface PlannerArea extends MapArea {
   number: number
+  milesAway: number
   /** 0 for every neighborhood under 5, whatever its real count. */
   signupShade: SignupBand
   signups: string
   advice: string
   canOpen: boolean
+  summary: string
   reason: string
   change: string | null
   alertNote: string
-  facts: [string, string][]
+  /** How this place in the list was worked out. */
+  steps: [string, string][]
 }
 
 interface Props {
+  /** The calendar and the chosen day. */
+  children: ReactNode
   areas: PlannerArea[]
+  jobs: MapPin[]
   shop: Point & { radiusMiles: number }
-  week: string
+  date: string
+  dateLabel: string
+  /** What was chosen on the calendar. A new key moves the map to its neighborhood. */
+  focus: { key: string; areaId: string | null }
+  chosenJob: { id: string; areaId: string } | null
 }
 
 const RAMP = ['bg-opportunity-1', 'bg-opportunity-2', 'bg-opportunity-3', 'bg-opportunity-4', 'bg-opportunity-5'] as const
@@ -38,14 +48,11 @@ type Shading = (typeof SHADING)[number][0]
 
 function ShadingSwitch({ value, onChange }: { value: Shading; onChange: (value: Shading) => void }) {
   return (
-    <div role="group" aria-label="Shade the map by" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="text-sm text-slate" aria-hidden="true">Shade the map by</span>
-      <div className="flex">
-        {SHADING.map(([key, label]) => (
-          <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}
-            className="-ml-0.5 min-h-11 cursor-pointer border-2 border-sign bg-paper px-4 font-semibold text-sign first:ml-0 first:rounded-l-control last:rounded-r-control focus-visible:z-10 aria-pressed:bg-sign aria-pressed:text-paper">{label}</button>
-        ))}
-      </div>
+    <div role="group" aria-label="Shade the map by" className="flex">
+      {SHADING.map(([key, label]) => (
+        <button key={key} type="button" aria-pressed={key === value} onClick={() => onChange(key)}
+          className="-ml-0.5 min-h-11 cursor-pointer border-2 border-sign bg-paper px-3 font-semibold text-sign first:ml-0 first:rounded-l-control last:rounded-r-control focus-visible:z-10 aria-pressed:bg-sign aria-pressed:text-paper">{label}</button>
+      ))}
     </div>
   )
 }
@@ -55,76 +62,104 @@ function Legend({ shading }: { shading: Shading }) {
     return (
       <div className="flex items-center gap-2">
         <span>Wait</span>
-        <span className="flex" aria-hidden="true">{RAMP.map((c) => <span key={c} className={`h-3 w-7 ${c}`} />)}</span>
+        <span className="flex" aria-hidden="true">{RAMP.map((c) => <span key={c} className={`h-3 w-6 ${c}`} />)}</span>
         <span>Best day</span>
       </div>
     )
   }
   return (
-    <div>
-      <p>Homes signed up for alerts</p>
-      <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-7 border-2 border-slate bg-paper" />Fewer than 5</li>
-        {SIGNUP_BANDS.map((b, i) => <li key={b.from} className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-3 w-7 ${RAMP[i]}`} />{b.label}</li>)}
-      </ul>
+    <ul aria-label="Homes signed up for alerts" className="flex flex-wrap gap-x-4 gap-y-1">
+      <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-6 border-2 border-slate bg-paper" />Fewer than 5</li>
+      {SIGNUP_BANDS.map((b, i) => <li key={b.from} className="flex items-center gap-1.5"><span aria-hidden="true" className={`h-3 w-6 ${RAMP[i]}`} />{b.label}</li>)}
+    </ul>
+  )
+}
+
+function AreaDetails({ area, date, chosenJob }: { area: PlannerArea; date: string; chosenJob: Props['chosenJob'] }) {
+  const isJobHere = chosenJob?.areaId === area.id
+  return (
+    <div className="pr-4 pb-4 pl-11">
+      <p>{area.reason}</p>
+      {area.canOpen && <p className="mt-2">{area.alertNote}</p>}
+      <details className="mt-1">
+        <summary className="w-fit cursor-pointer py-2.5 font-semibold text-sign underline underline-offset-4">How is this ranked?</summary>
+        <dl className="border-t border-curb text-sm">
+          {area.steps.map(([label, text]) => <div key={label} className="gap-x-4 border-b border-curb py-2 sm:grid sm:grid-cols-[9.5rem_1fr]"><dt className="font-semibold">{label}</dt><dd>{text}</dd></div>)}
+        </dl>
+      </details>
+      {/* With a job chosen, the amber button belongs to that job. */}
+      {isJobHere ? <Link href={`/business/deals/new?job=${chosenJob.id}`} className={`mt-2 ${buttonClass()}`}>Open a block around your job</Link>
+        : area.canOpen && <Link href={`/business/deals/new?area=${area.id}&date=${date}`} className={`mt-2 ${buttonClass(chosenJob ? 'plain' : 'main')}`}>Open a block here</Link>}
     </div>
   )
 }
 
-export function Planner({ areas, shop, week }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+export function Planner({ children, areas, jobs, shop, date, dateLabel, focus, chosenJob }: Props) {
+  const [selectedId, setSelectedId] = useState(focus.areaId)
+  const [seenFocus, setSeenFocus] = useState(focus.key)
   const [shading, setShading] = useState<Shading>('earnings')
-  const shaded = useMemo(() => (shading === 'signups' ? areas.map((a) => ({ ...a, shade: a.signupShade })) : areas), [areas, shading])
+  const [miles, setMiles] = useState(shop.radiusMiles)
+  const milesId = useId()
+  if (seenFocus !== focus.key) {
+    setSeenFocus(focus.key)
+    setSelectedId(focus.areaId)
+  }
+
+  const inReach = useMemo(() => areas.filter((a) => a.milesAway <= miles), [areas, miles])
+  const shaded = useMemo(() => (shading === 'signups' ? inReach.map((a) => ({ ...a, shade: a.signupShade })) : inReach), [inReach, shading])
+  const reach = useMemo(() => ({ ...shop, radiusMiles: miles }), [shop, miles])
   const pick = (id: string, scroll = false) => {
     setSelectedId((now) => (now === id ? null : id))
     if (scroll) document.getElementById(`area-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
 
   return (
-    <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="lg:order-2">
+    <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)] lg:grid-rows-[auto_1fr]">
+      <div>{children}</div>
+
+      <section aria-label="Map" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="lg:sticky lg:top-4">
-          <ShadingSwitch value={shading} onChange={setShading} />
-          <StreetMap label="Map of neighborhoods in your travel area" areas={shaded} shop={shop} selectedId={selectedId} onSelect={(id) => pick(id, true)} className="h-80 sm:h-[26rem] lg:h-[calc(100dvh-25rem)] lg:min-h-[28rem]" />
-          <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-slate">
+          <label htmlFor={milesId} className="flex min-h-11 flex-wrap items-center gap-x-4">
+            <span>Show neighborhoods within <strong className="tabular-nums">{miles} {miles === 1 ? 'mile' : 'miles'}</strong></span>
+            {/* Zooms back out, because the circle is the thing being changed. */}
+            <input id={milesId} type="range" min={1} max={shop.radiusMiles} step={1} value={miles} aria-valuetext={`${miles} miles from your shop`}
+              onChange={(e) => { setMiles(e.target.valueAsNumber); setSelectedId(null) }} className="h-11 min-w-32 flex-1 cursor-pointer accent-sign" />
+          </label>
+          <div className="relative mt-2">
+            <StreetMap label="Map of neighborhoods in your travel area" areas={shaded} pins={jobs} shop={reach} selectedId={selectedId} onSelect={(id) => pick(id, true)} className="h-80 sm:h-[26rem] lg:h-[calc(100dvh-22rem)] lg:max-h-[34rem] lg:min-h-[26rem]" />
+            {selectedId && <button type="button" onClick={() => setSelectedId(null)} className="absolute top-2 left-2 min-h-11 cursor-pointer rounded-control border-2 border-sign bg-paper px-3 font-semibold text-sign">Show whole area</button>}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate">
+            <ShadingSwitch value={shading} onChange={setShading} />
             <Legend shading={shading} />
-            <span>Dashed line: {shop.radiusMiles} miles from your shop</span>
-            {selectedId && <button type="button" onClick={() => setSelectedId(null)} className="min-h-11 cursor-pointer font-semibold text-sign underline underline-offset-4">Show whole area</button>}
           </div>
         </div>
-      </div>
+      </section>
 
-      <ol className="border-t-2 border-asphalt lg:order-1">
-        {areas.map((a) => {
-          const isSelected = a.id === selectedId
-          return (
-            <li key={a.id} id={`area-${a.id}`} className={`scroll-mt-4 border-b border-control ${isSelected ? 'bg-paper' : ''}`}>
-              <h2>
-                <button type="button" aria-expanded={isSelected} onClick={() => pick(a.id)} className={`grid w-full cursor-pointer grid-cols-[2.25rem_1fr_auto] items-baseline gap-x-2 py-3 text-left hover:bg-paper ${isSelected ? 'px-4' : 'hover:px-4'}`}>
-                  <span className="text-xl font-black tabular-nums text-sign">{a.number}</span>
-                  <span className="text-lg leading-snug">{a.label}</span>
-                  <span className="font-sans text-sm font-semibold tracking-normal">{shading === 'signups' ? a.signups : a.advice}</span>
-                </button>
-              </h2>
-              {(a.change || !isSelected) && <p className={`pb-3 text-sm ${isSelected ? 'px-4' : ''} pl-11 ${a.change ? 'font-semibold text-sign' : 'text-slate'}`}>{a.change ?? a.reason}</p>}
-              {isSelected && (
-                <div className="px-4 pb-5">
-                  <p>{a.reason}</p>
-                  <dl className="mt-3 grid grid-cols-2 gap-x-6 text-sm tabular-nums">
-                    {a.facts.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-curb py-1.5"><dt className="text-slate">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}
-                  </dl>
-                  {a.canOpen && (
-                    <>
-                      <p className="mt-4">{a.alertNote} You see each name and address when that home joins.</p>
-                      <Link href={`/business/deals/new?area=${a.id}&week=${week}`} className={`mt-3 ${buttonClass('main')}`}>Open a block here</Link>
-                    </>
-                  )}
-                </div>
-              )}
-            </li>
-          )
-        })}
-      </ol>
+      <section aria-labelledby="next" className="lg:col-start-1 lg:row-start-2">
+        <h2 id="next" className="text-xl">Where to go next</h2>
+        <p className="mt-1 mb-3 text-sm text-slate" aria-live="polite">Best first for {dateLabel}.{inReach.length < areas.length && ` Showing ${inReach.length} of ${areas.length}.`}</p>
+        <ol className="border-t-2 border-asphalt">
+          {inReach.length === 0 && <li className="py-4">No neighborhoods that close. Move the slider to look farther out.</li>}
+          {inReach.map((a) => {
+            const isSelected = a.id === selectedId
+            return (
+              <li key={a.id} id={`area-${a.id}`} className={`scroll-my-16 border-b border-curb ${isSelected ? 'bg-paper' : ''}`}>
+                <h3>
+                  <button type="button" aria-expanded={isSelected} onClick={() => pick(a.id)} className="grid w-full cursor-pointer grid-cols-[2.25rem_1fr_auto] items-baseline gap-x-2 py-2 pr-4 text-left hover:bg-paper">
+                    <span className="text-right text-xl font-black tabular-nums text-sign">{a.number}</span>
+                    <span className="text-lg leading-snug">{a.label}
+                      {(a.change || !isSelected) && <span className={`block font-sans text-sm tracking-normal ${a.change ? 'font-semibold text-sign' : 'font-normal text-slate'}`}>{a.change ?? a.summary}</span>}
+                    </span>
+                    <span className="font-sans text-sm font-semibold tracking-normal">{shading === 'signups' ? a.signups : a.advice}</span>
+                  </button>
+                </h3>
+                {isSelected && <AreaDetails area={a} date={date} chosenJob={chosenJob} />}
+              </li>
+            )
+          })}
+        </ol>
+      </section>
     </div>
   )
 }

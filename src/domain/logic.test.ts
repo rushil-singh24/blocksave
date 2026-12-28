@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assertMove, canMove, stateAtCutoff, type DealState } from './deal-state'
-import { addDays, planningWeeks, weekOf, workDay } from './dates'
+import { addDays, addMonths, isDay, monthDays, planningWeeks, suggestedCutoff, weekOf, workDay } from './dates'
 import { circle, estimateDriveMinutes, milesBetween, type Point } from './geo'
 import { dayProfitCents, rankAreas, smoothedRate, type AreaResponse, type BusinessCosts } from './ranking'
 import { arrivalTimes, planRoute, routeMinutes } from './route'
@@ -108,6 +108,21 @@ describe('planning', () => {
       expect(workDay(weeks[0]!) >= addDays(today, 6)).toBe(true)
       expect(workDay(weeks[0]!) < addDays(today, 13)).toBe(true)
     }
+  })
+})
+
+describe('calendar', () => {
+  it('lines each month up under Sunday to Saturday', () => {
+    const january = monthDays('2027-01')
+    expect([january.indexOf('2027-01-01'), january.length, january.at(-1)]).toEqual([5, 36, '2027-01-31'])
+    expect(monthDays('2028-02').at(-1)).toBe('2028-02-29')
+    expect([addMonths('2026-12', 1), addMonths('2027-01', -1)]).toEqual(['2027-01', '2026-12'])
+  })
+  it('refuses dates that do not exist', () => {
+    expect(['2027-01-31', '2027-02-30', '2027-13-01', '2027-01-00', 'soon', undefined].map(isDay)).toEqual([true, false, false, false, false, false])
+  })
+  it('closes joining two days before, but leaves at least until tomorrow', () => {
+    expect([suggestedCutoff('2027-01-07', '2026-12-27'), suggestedCutoff('2026-12-29', '2026-12-27')]).toEqual(['2027-01-05', '2026-12-28'])
   })
 })
 

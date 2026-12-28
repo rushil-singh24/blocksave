@@ -30,9 +30,15 @@ export interface MapArea {
 
 export interface MapPin extends Point {
   id: string
-  text: string
   label: string
+  /** A number in a list. Leave out for one of the owner's own jobs, which gets a house instead. */
+  text?: string
+  isChosen?: boolean
 }
+
+const HOUSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 21V11l8-7 8 7v10h-6v-6h-4v6Z" fill="currentColor"/></svg>'
+const NO_PINS: MapPin[] = []
+const NO_IDS: string[] = []
 
 interface Props {
   label: string
@@ -41,16 +47,20 @@ interface Props {
   shop?: Point & { radiusMiles?: number }
   /** Zooms to this area. Null shows everything. */
   selectedId?: string | null
+  /** Areas drawn as picked, without zooming to them. */
+  chosenIds?: string[]
   onSelect?: (id: string) => void
   className?: string
   /** Joins these points with straight lines, to show their order. It is not a road route. */
   path?: Point[]
 }
 
-const shapes = (areas: MapArea[], selectedId: string | null) => ({
+const radiusShape = (shop: Point, miles: number) => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'Polygon' as const, coordinates: [circle(shop, miles)] } })
+
+const shapes = (areas: MapArea[], picked: (string | null)[]) => ({
   type: 'FeatureCollection' as const,
   features: areas.map((a) => ({
-    type: 'Feature' as const, geometry: a.boundary as Geometry, properties: { id: a.id, color: fillOf(a.shade), line: a.shade ? fillOf(a.shade) : '#546168', selected: a.id === selectedId },
+    type: 'Feature' as const, geometry: a.boundary as Geometry, properties: { id: a.id, color: fillOf(a.shade), line: a.shade ? fillOf(a.shade) : '#546168', selected: picked.includes(a.id) },
   })),
 })
 
@@ -68,7 +78,7 @@ function boundsOf(areas: MapArea[], pins: MapPin[], shop: Props['shop']): LngLat
   return bounds
 }
 
-export function StreetMap({ label, areas, pins = [], shop, selectedId = null, onSelect, className = '', path }: Props) {
+export function StreetMap({ label, areas, pins = NO_PINS, shop, selectedId = null, chosenIds = NO_IDS, onSelect, className = '', path }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibre | null>(null)
   const [isPlain, setIsPlain] = useState(false)
@@ -95,11 +105,11 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
       created.on('load', () => {
         if (!created || cancelled) return
         if (first.shop?.radiusMiles) {
-          created.addSource('radius', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circle(first.shop, first.shop.radiusMiles)] } } })
+          created.addSource('radius', { type: 'geojson', data: radiusShape(first.shop, first.shop.radiusMiles) })
           created.addLayer({ id: 'radius-fill', type: 'fill', source: 'radius', paint: { 'fill-color': '#00603f', 'fill-opacity': 0.05 } })
           created.addLayer({ id: 'radius-line', type: 'line', source: 'radius', paint: { 'line-color': '#00603f', 'line-width': 2, 'line-dasharray': [3, 2] } })
         }
-        created.addSource('areas', { type: 'geojson', data: shapes(first.areas, null) })
+        created.addSource('areas', { type: 'geojson', data: shapes(first.areas, []) })
         created.addLayer({ id: 'area-fill', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['get', 'selected'], 0.35, 0.6] } })
         created.addLayer({ id: 'area-line', type: 'line', source: 'areas', paint: { 'line-color': ['case', ['get', 'selected'], '#1e2528', ['get', 'line']], 'line-width': ['case', ['get', 'selected'], 4, 1.5] } })
         if (first.path) {
@@ -115,7 +125,9 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
     return () => { cancelled = true; created?.remove(); setMap(null) }
   }, [])
 
-  useEffect(() => { map?.getSource<GeoJSONSource>('areas')?.setData(shapes(areas, selectedId)) }, [map, areas, selectedId])
+  useEffect(() => { map?.getSource<GeoJSONSource>('areas')?.setData(shapes(areas, [selectedId, ...chosenIds])) }, [map, areas, selectedId, chosenIds])
+
+  useEffect(() => { if (shop?.radiusMiles) map?.getSource<GeoJSONSource>('radius')?.setData(radiusShape(shop, shop.radiusMiles)) }, [map, shop])
 
   useEffect(() => {
     if (!map) return
@@ -136,7 +148,7 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
     for (const a of areas) {
       if (a.number === undefined) continue
       const element = document.createElement('button')
-      const isSelected = a.id === selectedId
+      const isSelected = a.id === selectedId || chosenIds.includes(a.id)
       element.type = 'button'
       element.textContent = String(a.number)
       element.setAttribute('aria-label', `Number ${a.number}, ${a.label}`)
@@ -147,15 +159,19 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
     }
     for (const p of pins) {
       const element = document.createElement('div')
-      element.textContent = p.text
       element.title = p.label
-      numbered.push(add(p, element, 'grid size-8 place-items-center rounded-control border-2 border-paper bg-sign pt-0.5 text-base text-paper', 60))
+      element.setAttribute('role', 'img')
+      element.setAttribute('aria-label', p.label)
+      if (p.text) element.textContent = p.text
+      else element.innerHTML = HOUSE
+      const look = p.text ? 'border-paper bg-sign pt-0.5 text-base text-paper' : p.isChosen ? 'border-paper bg-asphalt text-paper' : 'border-asphalt bg-paper text-asphalt'
+      numbered.push(add(p, element, `grid size-8 place-items-center rounded-control border-2 ${look}`, p.isChosen ? 110 : 60))
     }
-    const spread = () => spreadPins(numbered.map((m) => map.project(m.getLngLat())), 34).forEach((shift, i) => numbered[i]!.setOffset([shift.x, shift.y]))
+    const spread = () => spreadPins(numbered.map((m) => map.project(m.getLngLat())), 38).forEach((shift, i) => numbered[i]!.setOffset([shift.x, shift.y]))
     spread()
     map.on('zoom', spread)
     return () => { map.off('zoom', spread); markers.forEach((m) => m.remove()) }
-  }, [map, areas, pins, shop, selectedId])
+  }, [map, areas, pins, shop, selectedId, chosenIds])
 
   useEffect(() => {
     if (!map) return

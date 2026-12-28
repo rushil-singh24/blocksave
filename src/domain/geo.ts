@@ -26,6 +26,12 @@ export function estimateHopMinutes(squareMiles: number, stops = 8): number {
   return DRIVING.minutesPerStop + (miles / DRIVING.milesPerHour) * 60
 }
 
+/** Average drive between homes on a block. A home in another neighborhood is at least as far as the drive between the two. */
+export function blockHopMinutes(main: Point & { hopMinutes: number }, extra: (Point & { hopMinutes: number })[]): number {
+  const hops = [main.hopMinutes, ...extra.map((a) => Math.max(a.hopMinutes, estimateDriveMinutes(main, a)))]
+  return hops.reduce((total, h) => total + h, 0) / hops.length
+}
+
 type Ring = number[][]
 export interface Shape {
   type: 'Polygon' | 'MultiPolygon'

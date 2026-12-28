@@ -9,7 +9,7 @@ import * as s from '../db/schema'
 import { seedDemo } from '../demo/seed'
 import { simulateNeighbors } from '../demo/simulate'
 import { activeJoins, closeDueDeals, currentPrice, pricesFor, publishDeal, type Deal } from './deals'
-import { getInsights, planningDate, upcomingWeeks, type Business } from './insights'
+import { getInsights, planningDate, type Business } from './insights'
 import { cancelJoin, joinDeal, type Joiner } from './joins'
 import { linkToken, readLinkToken } from './links'
 import { eligibleHomeowners } from './matching'
@@ -77,11 +77,9 @@ describe('publishing', () => {
 
 describe('planning ahead', () => {
   it('lets an owner book a later week, then moves on to the next free one', async () => {
-    const [first, second] = upcomingWeeks(db, shop.id)
-    expect(planningDate(db, shop.id)).toBe(first!.workDay)
-    await publish({ serviceDate: first!.workDay, cutoffDate: addDays(first!.workDay, -2) })
-    expect(upcomingWeeks(db, shop.id)[0]!.booked).toHaveLength(1)
-    expect(planningDate(db, shop.id)).toBe(second!.workDay)
+    const first = planningDate(db, shop.id)
+    await publish({ serviceDate: first, cutoffDate: addDays(first, -2) })
+    expect(planningDate(db, shop.id)).toBe(addDays(first, 7))
   })
 })
 
@@ -192,7 +190,7 @@ describe('the loop', () => {
     expect(await syncEngagement(db, gateway, estimateProvider)).toBe(0)
     const after = (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!
     expect(after.rank).toBeLessThan(target.rank)
-    expect(after.change).toMatch(/^Up from number \d after \d+ more responses/)
+    expect(after.change).toMatch(/^Up from number \d after more responses/)
   })
   it('counts a flyer scan for the area on the flyer, once per visitor', async () => {
     const d = await publish()

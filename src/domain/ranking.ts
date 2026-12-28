@@ -67,16 +67,27 @@ export function smoothedRate(hits: number, tries: number, average: number): numb
 
 const pricingFor = (area: AreaResponse, costs: BusinessCosts): PricingInput => ({ ...costs, roundTripMinutes: area.roundTripMinutes, hopMinutes: area.hopMinutes })
 
-/** What a day earns after crew time. `homes` may be fractional, because it can be an expectation. */
+export interface Trip {
+  roundTripMinutes: number
+  hopMinutes: number
+}
+
+/** Crew minutes for a whole day: driving, the jobs, and the setup that later homes do not need again. */
+const dayMinutes = (homes: number, trip: Trip, costs: Pick<BusinessCosts, 'minutesPerJob' | 'setupMinutesSaved'>) =>
+  homes * costs.minutesPerJob + trip.roundTripMinutes + Math.max(0, homes - 1) * (trip.hopMinutes - (costs.setupMinutesSaved ?? 0))
+
+/** What a day earns after crew time, when each home pays `priceEachCents`. */
+export const earningsCents = (homes: number, priceEachCents: number, trip: Trip, costs: Pick<BusinessCosts, 'crewCostPerHourCents' | 'minutesPerJob' | 'setupMinutesSaved'>) =>
+  Math.round(homes * priceEachCents - (costs.crewCostPerHourCents / 60) * dayMinutes(homes, trip, costs))
+
+/** The same at our suggested price. `homes` may be fractional, because it can be an expectation. */
 export function dayProfitCents(homes: number, area: AreaResponse, costs: BusinessCosts): number {
-  const perMinute = costs.crewCostPerHourCents / 60
   const pricing = pricingFor(area, costs)
   const level = Math.max(1, homes)
   const low = priceCents(Math.floor(level), pricing)
   // Blend between whole homes. Rounding would let 2.4 homes outrank 2.6 by keeping a higher price.
   const price = low + (priceCents(Math.ceil(level), pricing) - low) * (level % 1)
-  const routeMinutes = area.roundTripMinutes + Math.max(0, homes - 1) * (area.hopMinutes - (costs.setupMinutesSaved ?? 0))
-  return Math.round(homes * (price - perMinute * costs.minutesPerJob) - perMinute * routeMinutes)
+  return earningsCents(homes, price, area, costs)
 }
 
 function chooseAction(area: AreaResponse, expectedHomes: number, costs: BusinessCosts, rates: PlatformRates): Action {
@@ -128,4 +139,41 @@ export function rankAreas(areas: AreaResponse[], costs: BusinessCosts): RankedAr
     })
     .sort((a, b) => b.expectedProfitCents - a.expectedProfitCents || a.label.localeCompare(b.label))
     .map((area, i) => ({ ...area, rank: i + 1 }))
+}
+
+const percent = (rate: number) => `${Math.round(rate * 100)}%`
+const isHidden = (count: number) => count > 0 && count < PRIVACY_FLOOR
+
+/**
+ * The working behind one place in the list, in plain words and with its real numbers.
+ * Homes expected and earnings would let someone work back to a small count, so they go when it goes.
+ * Rates come from every company's blocks, so they are shown without the counts behind them.
+ */
+export function rankingSteps(area: RankedArea, costs: Pick<BusinessCosts, 'homesPerDay'>): [label: string, text: string][] {
+  const { signedUp, eligible, alerted, engaged, engagementRate, joinRate, expectedHomes } = area
+  const drive: [string, string] = ['Drive', `${Math.round(area.roundTripMinutes / 2)} minutes each way. You pay for it once, however many homes you serve.`]
+  if (signedUp < PRIVACY_FLOOR) {
+    return [
+      ['Who can be emailed', 'Fewer than 5 people signed up, so we do not show counts or rates.'],
+      ['How often they respond', 'There is little to go on, so this neighborhood starts near the average of all of them.'],
+      drive,
+    ]
+  }
+
+  const canCount = !isHidden(eligible), canRate = !isHidden(alerted)
+  const steps: [string, string][] = [
+    ['Who can be emailed', eligible === signedUp ? `All ${signedUp} people signed up.` : `${canCount ? eligible : 'Fewer than 5'} of the ${signedUp} people signed up. The others want another service, were emailed a lot lately, or are booked that week.`],
+    ['How often they respond', !canRate ? 'Few alerts sent so far, so it starts near the average.'
+      : alerted === 0 ? `No alerts sent yet, so it starts at the average, ${percent(engagementRate)}.` : `${percent(engagementRate)} of alerts. A short history is pulled toward the average.`],
+    ['How often those join', !canRate ? 'Too few to say, so it starts near the average.'
+      : engaged === 0 ? `No responses yet, so it starts at the average, ${percent(joinRate)}.` : `${percent(joinRate)} of people who respond, worked out the same way.`],
+  ]
+  if (canCount && canRate) {
+    const isCapped = expectedHomes >= costs.homesPerDay
+    steps.push(
+      ['Homes expected', isCapped ? `${costs.homesPerDay}, the most you serve in a day.` : `${eligible} people x ${percent(engagementRate)} x ${percent(joinRate)} = about ${expectedHomes.toFixed(1)}.`],
+      ['What the day earns', `${area.expectedProfitCents < 0 ? 'A loss of about' : 'About'} $${Math.abs(Math.round(area.expectedProfitCents / 100))} after paying the crew. This is what we rank by.`],
+    )
+  } else steps.push(['Homes expected', 'Hidden, because it would reveal a count under 5.'])
+  return [...steps, drive]
 }

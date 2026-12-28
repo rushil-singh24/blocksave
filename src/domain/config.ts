@@ -40,4 +40,7 @@ export const PAPER = { flyersPerHome: 0.5, step: 25 } as const
 export const MAX_JOIN_MILES = 1
 export const TIME_ZONE = 'America/New_York'
 
-export const PLANNING = { weeks: 8, leadDays: 6 } as const
+/** `leadDays` is comfortable notice for a suggested day. `minLeadDays` is the least a block needs, so neighbors get at least a day to answer. */
+export const PLANNING = { weeks: 8, leadDays: 6, minLeadDays: 2 } as const
+/** Neighborhoods offered as extras on one block: at most this far from the main one, and no more than this many to read through. */
+export const NEARBY = { driveMinutes: 10, max: 6 } as const

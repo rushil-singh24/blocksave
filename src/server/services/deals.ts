@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, eq, isNull, lte } from 'drizzle-orm'
 import { z } from 'zod'
-import { addDays, localDate, localTime, showDate, showTime } from '@/domain/dates'
+import { localDate, localTime, showDate, showTime } from '@/domain/dates'
 import { assertMove, stateAtCutoff } from '@/domain/deal-state'
-import { estimateDriveMinutes, type Point } from '@/domain/geo'
+import { blockHopMinutes } from '@/domain/geo'
 import { priceTable, withOwnPrices, type PriceLevel } from '@/domain/pricing'
 import { serviceName } from '@/domain/services'
 import { METRICS } from '@/integrations/messaging/types'
@@ -45,7 +45,6 @@ export const dealInput = z.object({
 
 export type DealInput = z.output<typeof dealInput>
 export const CUTOFF_TIME = '20:00'
-export const defaultCutoff = (serviceDate: string) => addDays(serviceDate, -2)
 
 export interface Site {
   appUrl: string
@@ -92,12 +91,6 @@ export const membersOf = <T extends { homeownerId: string | null }>(joins: T[]) 
 export function areasOf(db: Db, d: Pick<Deal, 'id' | 'areaId'>) {
   return db.select({ id: area.id, label: area.label, homes: area.homes, lat: area.lat, lon: area.lon, boundary: area.boundary, code: flyerBatch.code }).from(flyerBatch)
     .innerJoin(area, eq(area.id, flyerBatch.areaId)).where(eq(flyerBatch.dealId, d.id)).all().sort((a, b) => Number(b.id === d.areaId) - Number(a.id === d.areaId) || a.label.localeCompare(b.label))
-}
-
-/** Average drive between homes on the block. A home in another neighborhood is at least as far as the drive between the two. */
-export function blockHopMinutes(main: Point & { hopMinutes: number }, extra: (Point & { hopMinutes: number })[]): number {
-  const hops = [main.hopMinutes, ...extra.map((a) => Math.max(a.hopMinutes, estimateDriveMinutes(main, a)))]
-  return hops.reduce((total, h) => total + h, 0) / hops.length
 }
 
 /** Something the owner can fix. The message is shown to them. */

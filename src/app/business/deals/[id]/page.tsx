@@ -7,27 +7,32 @@ import { Button } from '@/components/button'
 import { DealStateLabel } from '@/components/deal-state'
 import { plural } from '@/components/format'
 import { StreetStrip } from '@/components/street-strip'
-import { PRIVACY_FLOOR } from '@/domain/config'
 import { showDate, showTime } from '@/domain/dates'
+import { hideSmall, reachText } from '@/domain/reach'
 import { requireBusiness } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { site } from '@/server/runtime'
-import { activeJoins, dealUrl, pricesFor } from '@/server/services/deals'
+import { activeJoins, areasOf, dealUrl, membersOf, pricesFor } from '@/server/services/deals'
 import { advanceAction, simulateAction } from '../../actions'
-import { BlockMap, KeepFresh } from './live'
+import { BlockMap, CopyLink, KeepFresh } from './live'
 
 export const metadata: Metadata = { title: 'Block' }
 
-const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link', customer: 'Your customer' } as const
+const CAME_FROM = { email: 'Email alert', flyer: 'Flyer', link: 'Shared link', customer: 'Booked outside BlockSave' } as const
 
 export default async function DealPage({ params }: { params: Promise<{ id: string }> }) {
   const shop = await requireBusiness()
   const deal = db.select().from(schema.deal).where(and(eq(schema.deal.id, (await params).id), eq(schema.deal.businessId, shop.id))).get()
   if (!deal) notFound()
-  const place = db.select().from(schema.area).where(eq(schema.area.id, deal.areaId)).get()!
+  const areas = areasOf(db, deal)
+  const place = areas[0]!
   const joins = activeJoins(db, deal.id)
-  const alerts = db.select({ n: count() }).from(schema.dealAlert).where(eq(schema.dealAlert.dealId, deal.id)).get()!.n
-  const flyer = db.select().from(schema.flyerBatch).where(eq(schema.flyerBatch.dealId, deal.id)).get()
+  const customer = joins.find((j) => j.channel === 'customer')
+  const joined = membersOf(joins).length
+  // Counted for each neighborhood, because a total could reveal a small one.
+  const alerts = db.select({ areaId: schema.homeowner.areaId, n: count() }).from(schema.dealAlert).innerJoin(schema.homeowner, eq(schema.homeowner.id, schema.dealAlert.homeownerId))
+    .where(eq(schema.dealAlert.dealId, deal.id)).groupBy(schema.homeowner.areaId).all()
+  const reach = reachText(areas.map((a) => ({ label: a.label, people: hideSmall(alerts.find((x) => x.areaId === a.id)?.n ?? 0) })))
   const url = dealUrl(site, deal)
 
   return (
@@ -36,24 +41,30 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
       <BlockNav dealId={deal.id} current="" />
       <DealStateLabel state={deal.state} />
       <h1 className="mt-2 text-2xl sm:text-3xl">{place.label}</h1>
-      <p className="mt-2 text-slate">{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}. {alerts > 0 && alerts < PRIVACY_FLOOR ? 'Fewer than 5 people' : plural(alerts, 'person', 'people')} alerted.</p>
+      <p className="mt-2 text-slate">{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}. {reach ?? 'Nobody'} alerted.</p>
+      {areas.length > 1 && <p className="mt-1 text-slate">Also offered in {areas.slice(1).map((a) => a.label).join('; ')}.</p>}
       <div className="mt-8"><StreetStrip prices={pricesFor(db, deal.id)} homesJoined={joins.length} peakHomes={deal.peakHomes} /></div>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
         <section>
           <h2 className="text-xl">Homes on this block</h2>
-          <ul className="mt-3 border-t-2 border-asphalt">
-            {joins.length === 0 && <li className="py-4">Nobody has joined yet. You will see each address here when they do.</li>}
-            {joins.map((j, i) => <li key={j.id} className="grid grid-cols-[2.25rem_1fr_auto] gap-x-2 border-b border-curb py-3"><span className="font-sign text-xl leading-tight font-black tabular-nums text-sign">{i + 1}</span><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate">{CAME_FROM[j.channel]}</span></li>)}
+          {customer && <p className="mt-1 text-slate">Your customer, plus {joined === 0 ? 'nobody else yet' : `${plural(joined, 'neighbor')} who joined`}. They all pay the same price.</p>}
+          <ul className="mt-3 flex flex-col border-t-2 border-asphalt">
+            {joined === 0 && <li className={`py-4 ${customer ? 'order-last' : ''}`}>{deal.state === 'open' ? 'Nobody has joined yet. You will see each address here when they do.' : 'Nobody joined.'}</li>}
+            {joins.map((j, i) => <li key={j.id} className="grid grid-cols-[2.25rem_1fr] gap-x-2 border-b sm:grid-cols-[2.25rem_1fr_auto] border-curb py-3"><span className="font-sign text-xl leading-tight font-black tabular-nums text-sign">{i + 1}</span><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate max-sm:col-start-2">{CAME_FROM[j.channel]}</span></li>)}
           </ul>
         </section>
         <section className="space-y-6">
-          <BlockMap label={`Map of homes on this block in ${place.label}`} className="h-80" areas={[{ id: place.id, label: place.label, center: place, boundary: place.boundary, shade: 2 }]}
+          <BlockMap label="Map of homes on this block" className="h-80" areas={areas.map((a, i) => ({ id: a.id, label: a.label, center: { lat: a.lat, lon: a.lon }, boundary: a.boundary, shade: i === 0 ? 2 : 1 }))}
             pins={joins.map((j, i) => ({ id: j.id, lat: j.lat, lon: j.lon, text: String(i + 1), label: j.address }))} />
           <div>
             <h2 className="text-xl">Share it</h2>
             <p className="mt-2 break-words"><Link href={url} className="text-sign underline">{url}</Link></p>
-            {flyer && <p className="mt-2 break-words text-slate">Flyer link: <Link prefetch={false} href={`${site.appUrl}/f/${flyer.code}`} className="text-sign underline">{`${site.appUrl}/f/${flyer.code}`}</Link></p>}
+            {deal.state === 'open' && <div className="mt-3"><CopyLink url={url} /></div>}
+            {deal.state === 'open' && customer && <p className="mt-3">Send it to {customer.name} to pass on. When a neighbor joins, {customer.name} pays less too.</p>}
+            <ul className="mt-3 text-slate">
+              {areas.map((a) => <li key={a.id} className="break-words">{areas.length > 1 ? `Flyer link, ${a.label.split(',')[0]}` : 'Flyer link'}: <Link prefetch={false} href={`${site.appUrl}/f/${a.code}`} className="text-sign underline">{`${site.appUrl}/f/${a.code}`}</Link></li>)}
+            </ul>
           </div>
           {deal.isSimulated && deal.state === 'open' && (
             <form className="border-t-2 border-curb pt-5">
