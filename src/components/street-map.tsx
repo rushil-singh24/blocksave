@@ -41,6 +41,8 @@ interface Props {
   selectedId?: string | null
   onSelect?: (id: string) => void
   className?: string
+  /** Joins these points with straight lines, to show their order. It is not a road route. */
+  path?: Point[]
 }
 
 const shapes = (areas: MapArea[], selectedId: string | null) => ({
@@ -64,12 +66,12 @@ function boundsOf(areas: MapArea[], pins: MapPin[], shop: Props['shop']): LngLat
   return bounds
 }
 
-export function StreetMap({ label, areas, pins = [], shop, selectedId = null, onSelect, className = '' }: Props) {
+export function StreetMap({ label, areas, pins = [], shop, selectedId = null, onSelect, className = '', path }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<MapLibre | null>(null)
   const [isPlain, setIsPlain] = useState(false)
   const [hasFailed, setHasFailed] = useState(false)
-  const start = useRef({ areas, pins, shop })
+  const start = useRef({ areas, pins, shop, path })
   const select = useRef(onSelect)
   useEffect(() => { select.current = onSelect }, [onSelect])
 
@@ -98,6 +100,10 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
         created.addSource('areas', { type: 'geojson', data: shapes(first.areas, null) })
         created.addLayer({ id: 'area-fill', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['get', 'selected'], 0.35, 0.6] } })
         created.addLayer({ id: 'area-line', type: 'line', source: 'areas', paint: { 'line-color': ['case', ['get', 'selected'], '#1e2528', ['get', 'color']], 'line-width': ['case', ['get', 'selected'], 4, 1.5] } })
+        if (first.path) {
+          created.addSource('path', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: first.path.map((p) => [p.lon, p.lat]) } } })
+          created.addLayer({ id: 'path-line', type: 'line', source: 'path', paint: { 'line-color': '#1e2528', 'line-width': 3, 'line-dasharray': [2, 1.5] } })
+        }
         created.on('click', 'area-fill', (e) => { const id = e.features?.[0]?.properties.id as string | undefined; if (id) select.current?.(id) })
         setMap(created)
       })

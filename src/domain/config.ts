@@ -20,6 +20,8 @@ export const ACTION = {
 
 /** Below this many alerts we say there is not enough data to compare. */
 export const MIN_ALERTS_TO_COMPARE = 10
+/** Paper gets far fewer responses per piece, so it takes more of it to say as much as 10 alerts. */
+export const MIN_FLYERS_TO_COMPARE = 50
 /** Below this many sign-ups a business sees "fewer than 5". */
 export const PRIVACY_FLOOR = 5
 
