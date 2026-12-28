@@ -5,7 +5,7 @@
 import { eq } from 'drizzle-orm'
 import { hashPassword } from 'better-auth/crypto'
 import { addDays, localDate, localTime } from '@/domain/dates'
-import { isInside, type Point, type Shape } from '@/domain/geo'
+import type { Shape } from '@/domain/geo'
 import { priceTable } from '@/domain/pricing'
 import { METRICS, RetryLater, type Metric, type MessagingGateway } from '@/integrations/messaging/types'
 import { demoGateway } from '@/integrations/messaging/demo'
@@ -17,6 +17,8 @@ import { personFor } from '../services/outbox'
 import { planningDate } from '../services/insights'
 import { normalizeAddress, roundTrip } from '../services/places'
 import { syncEngagement } from '../services/sync'
+import { seedPastWork } from './past-work'
+import { pointInside, randomFrom } from './random'
 
 export const DEMO_PASSWORD = 'demo-password'
 export const DEMO_USERS = {
@@ -40,21 +42,6 @@ const STORY: { areaId: string; people: number; past: { daysAgo: number; engaged:
 
 const FIRST = ['Ana', 'Ben', 'Carla', 'Dmitri', 'Elena', 'Femi', 'Grace', 'Hugo', 'Imani', 'Jonas', 'Keiko', 'Leo', 'Mina', 'Noor', 'Omar', 'Paula', 'Quinn', 'Rosa', 'Sam', 'Tess', 'Uma', 'Victor', 'Wen', 'Yusuf', 'Zoe']
 const LAST = ['Abbott', 'Brandt', 'Castillo', 'Dorsey', 'Egan', 'Farouk', 'Greer', 'Hale', 'Ibarra', 'Jansen', 'Kowal', 'Lindgren']
-
-/** The same numbers on every run, so the demo is repeatable. */
-function randomFrom(seed: number) {
-  return () => (seed = (seed * 48271) % 2147483647) / 2147483647
-}
-
-function pointInside(shape: Shape, random: () => number): Point {
-  const flat = JSON.stringify(shape.coordinates).match(/-?\d+\.?\d*/g)!.map(Number)
-  const lons = flat.filter((_, i) => i % 2 === 0), lats = flat.filter((_, i) => i % 2 === 1)
-  const [west, east, south, north] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)]
-  for (;;) {
-    const p = { lat: south + random() * (north - south), lon: west + random() * (east - west) }
-    if (isInside(p, shape)) return { lat: Number(p.lat.toFixed(5)), lon: Number(p.lon.toFixed(5)) }
-  }
-}
 
 export function clearDatabase(db: Db) {
   db.transaction((tx) => {
@@ -148,6 +135,7 @@ export async function seedDemo(db: Db, now = new Date(), gateway: MessagingGatew
     id: 'demo-job', businessId: shop.id, customerName: 'Joan Whitfield', address: `80 Simulated House, ${sherbrook.label.split(',')[0]}, Pittsburgh, PA`,
     ...pointInside(sherbrook.boundary as Shape, random), areaId: SHERBROOK, serviceDate: planningDate(db, shop.id, now), windowStart: '09:00', windowEnd: '11:00', isSimulated: true, createdAt: now,
   }).run()
+  await seedPastWork(db, shop, now)
   if (gateway.mode === 'live') await sendHistory(db, gateway, report)
   await syncEngagement(db, gateway, estimateProvider, now)
   // The first import is the starting point, not a change to explain.

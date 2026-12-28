@@ -24,6 +24,8 @@ export const MIN_ALERTS_TO_COMPARE = 10
 export const MIN_FLYERS_TO_COMPARE = 50
 /** Below this many sign-ups a business sees "fewer than 5". */
 export const PRIVACY_FLOOR = 5
+/** Combined totals are shown only when they mix at least this many companies besides the one looking. */
+export const MIN_COMPANIES_TO_SHOW = 3
 
 export const DRIVING = {
   milesPerHour: 22,

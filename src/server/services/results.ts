@@ -54,7 +54,7 @@ export function blockResults(db: Db, d: Deal) {
 }
 
 /** One response per person per block, counted only for people who were alerted, as in the ranking. */
-function tally(rows: { dealId: string | null; homeownerId: string; kind: string }[]): Responses {
+export function tally(rows: { dealId: string | null; homeownerId: string; kind: string }[]): Responses {
   const pairs = new Map<string, Set<string>>()
   for (const r of rows) {
     const key = `${r.dealId}:${r.homeownerId}`

@@ -66,9 +66,10 @@ describe('creating a shop', () => {
     expect((await create({ email: 'sal@example.com' })).isSimulated).toBe(false)
   })
   it('refuses an email that is taken and changes nothing', async () => {
+    const shops = db.select().from(s.business).all()
     expect(await createOwnerWithShop(db, { ...owner, email: 'dev@demo.test' }, input, place)).toBe('email_taken')
     expect(db.select().from(s.user).where(eq(s.user.email, 'dev@demo.test')).get()!.role).toBe('homeowner')
-    expect(db.select().from(s.business).all()).toHaveLength(1)
+    expect(db.select().from(s.business).all()).toEqual(shops)
   })
   it('leaves no account behind when the shop cannot be saved', async () => {
     await expect(createOwnerWithShop(db, owner, { ...input, lowestPrice: 999 }, place)).rejects.toThrow()
