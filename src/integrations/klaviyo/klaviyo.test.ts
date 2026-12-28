@@ -13,8 +13,9 @@ function fakeClient() {
   const createEvent = vi.fn(async (...args: unknown[]) => ({ args }))
   const bulkSubscribeProfiles = vi.fn(async (...args: unknown[]) => ({ args }))
   const createOrUpdateProfile = vi.fn(async (...args: unknown[]) => ({ args }))
-  const client = { events: { createEvent }, profiles: { bulkSubscribeProfiles, createOrUpdateProfile }, lists: { getLists: async () => ({ body: { data: [{ id: 'L1' }] } }) } }
-  return { client: client as unknown as KlaviyoClient, createEvent, bulkSubscribeProfiles, createOrUpdateProfile }
+  const bulkUnsubscribeProfiles = vi.fn(async (...args: unknown[]) => ({ args }))
+  const client = { events: { createEvent }, profiles: { bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }, lists: { getLists: async () => ({ body: { data: [{ id: 'L1' }] } }) } }
+  return { client: client as unknown as KlaviyoClient, createEvent, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }
 }
 
 describe('who can be emailed', () => {
@@ -40,6 +41,14 @@ describe('who can be emailed', () => {
     await gateway.subscribe(priya)
     expect(JSON.stringify(f.createEvent.mock.calls)).not.toContain('priya@demo.test')
     expect(f.bulkSubscribeProfiles).not.toHaveBeenCalled()
+  })
+  it('passes on a stop even for someone no longer on the allowlist, but not for a simulated person', async () => {
+    const f = fakeClient()
+    const gateway = klaviyoGateway(f.client, [])
+    await gateway.unsubscribe(person({ email: 'priya@demo.test', isSimulated: true }))
+    expect(f.bulkUnsubscribeProfiles).not.toHaveBeenCalled()
+    await gateway.unsubscribe(person())
+    expect(JSON.stringify(f.bulkUnsubscribeProfiles.mock.calls)).toMatch(/"email":"dev@allowed.org".*"UNSUBSCRIBED".*"id":"L1"/)
   })
 })
 

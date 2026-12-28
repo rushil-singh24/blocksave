@@ -12,7 +12,7 @@ import { getInsights, type Business } from './insights'
 import { locate, type Place } from './places'
 
 const typed = {
-  shopName: 'Clear View Windows', service: 'window-cleaning', basePrice: '160', lowestPrice: '100', minutesPerJob: '45',
+  shopName: 'Clear View Windows', service: 'window-washing', basePrice: '160', lowestPrice: '100', minutesPerJob: '45',
   crewCostPerHour: '90', homesPerDay: '6', address: '9002 Sherbrook Street', zip: '15217', radiusMiles: '8',
 }
 const input = shopInput.parse(typed)

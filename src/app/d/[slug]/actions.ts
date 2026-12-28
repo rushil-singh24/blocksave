@@ -36,7 +36,7 @@ export async function joinAction(_: JoinState, form: FormData): Promise<JoinStat
   if (isRateLimited(`join:${ip}`, 15, 10 * 60_000)) return problem('Too many tries. Wait a few minutes, then try again.')
 
   const homeownerId = readLinkToken(env.authSecret, deal.id, text('token'))
-  const channel: Channel = homeownerId ? 'email' : flyerFor(db, deal.id, text('code')) ? 'flyer' : 'link'
+  const channel: Channel = homeownerId ? (text('via') === 'link' ? 'link' : 'email') : flyerFor(db, deal.id, text('code')) ? 'flyer' : 'link'
   let joiner: Joiner
   if (homeownerId) {
     joiner = { homeownerId }
@@ -57,5 +57,5 @@ export async function joinAction(_: JoinState, form: FormData): Promise<JoinStat
   // Sending happens in the background. A messaging problem must never look like a failed join.
   void tick().catch(() => undefined)
   revalidatePath(`/d/${deal.slug}`)
-  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined, willEmail: homeownerId ? true : values.wantsUpdates }
+  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined, willEmail: result.willEmail }
 }

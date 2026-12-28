@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, lte, or, sql } from 'drizzle-orm'
-import { NotAllowed, RetryLater, SUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
+import { and, asc, eq, inArray, lte, notInArray, or, sql } from 'drizzle-orm'
+import { NotAllowed, RetryLater, SUBSCRIBE, UNSUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, homeowner, homeownerService, outbox } from '../db/schema'
 
@@ -10,12 +10,12 @@ const BATCH = 25
 /** Subscribing clears earlier unsubscribes, so an old request is dropped instead of retried. */
 const SUBSCRIBE_WITHIN_MS = 60 * 60_000
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 export interface NewEvent {
   /** Built from what happened, never random, so writing it twice is harmless. */
   id: string
-  metric: Metric | typeof SUBSCRIBE
+  metric: Metric | typeof SUBSCRIBE | typeof UNSUBSCRIBE
   homeownerId: string
   dealId?: string
   properties: Record<string, unknown>
@@ -35,8 +35,22 @@ export function personFor(db: Db, row: typeof homeowner.$inferSelect): Person {
   }
 }
 
-/** A flow drops people who are not subscribed yet, so someone's events wait until their consent has gone through. */
-const consentIsSettled = or(eq(outbox.metric, SUBSCRIBE), sql`not exists (select 1 from outbox as waiting where waiting.homeowner_id = ${outbox.homeownerId} and waiting.metric = ${SUBSCRIBE} and waiting.status in ('pending', 'sending'))`)
+const CHOICES = [SUBSCRIBE, UNSUBSCRIBE]
+
+/** True when the same person has made a later choice. `rowid` is the order of writing, which holds even if the clock is changed. */
+const isReplaced = sql`exists (select 1 from outbox as newer where newer.homeowner_id = ${outbox.homeownerId} and newer.metric in ${CHOICES} and newer.rowid > "outbox".rowid)`
+
+/**
+ * A flow drops people who are not subscribed yet, so someone's events wait until their choice has gone through.
+ * A choice waits only for an earlier one that is on its way to Klaviyo right now, so the two cannot arrive in the wrong order.
+ */
+const isTheirTurn = (now: Date) => {
+  const unsettled = sql`select 1 from outbox as waiting where waiting.homeowner_id = ${outbox.homeownerId} and waiting.metric in ${CHOICES}`
+  return or(
+    and(notInArray(outbox.metric, CHOICES), sql`not exists (${unsettled} and waiting.status in ('pending', 'sending'))`),
+    and(inArray(outbox.metric, CHOICES), sql`not exists (${unsettled} and waiting.status = 'sending' and waiting.next_attempt_at > ${now.getTime()})`),
+  )
+}
 
 /** Sends everything that is due. A failure delays that event and never reaches the person who joined. */
 export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () => new Date()) {
@@ -44,8 +58,10 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () =>
   for (;;) {
     // Claim a batch. If this process dies, the lease runs out and the rows are picked up again.
     const batch = db.transaction((tx) => {
+      // Only the latest choice counts. The consent table keeps the full history.
+      tx.delete(outbox).where(and(inArray(outbox.metric, CHOICES), or(eq(outbox.status, 'pending'), and(eq(outbox.status, 'sending'), lte(outbox.nextAttemptAt, now()))), isReplaced)).run()
       const due = tx.select({ event: outbox, person: homeowner }).from(outbox).innerJoin(homeowner, eq(outbox.homeownerId, homeowner.id))
-        .where(and(inArray(outbox.status, ['pending', 'sending']), lte(outbox.nextAttemptAt, now()), consentIsSettled)).orderBy(asc(outbox.occurredAt)).limit(BATCH).all()
+        .where(and(inArray(outbox.status, ['pending', 'sending']), lte(outbox.nextAttemptAt, now()), isTheirTurn(now()))).orderBy(asc(outbox.occurredAt)).limit(BATCH).all()
       if (due.length) {
         tx.update(outbox).set({ status: 'sending', nextAttemptAt: new Date(now().getTime() + LEASE_MS) }).where(inArray(outbox.id, due.map((d) => d.event.id))).run()
       }
@@ -58,18 +74,24 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () =>
       const attempts = event.attempts + 1
       try {
         const recipient = personFor(db, person)
-        if (event.metric !== SUBSCRIBE) await gateway.send({ id: event.id, metric: event.metric as Metric, person: recipient, dealId: event.dealId, properties: event.properties, occurredAt: event.occurredAt })
+        if (event.metric === UNSUBSCRIBE) await gateway.unsubscribe(recipient)
+        else if (event.metric !== SUBSCRIBE) await gateway.send({ id: event.id, metric: event.metric as Metric, person: recipient, dealId: event.dealId, properties: event.properties, occurredAt: event.occurredAt })
         else if (now().getTime() - event.occurredAt.getTime() > SUBSCRIBE_WITHIN_MS) throw new Error('Too late to act on this consent. Ask the person again.')
         else await gateway.subscribe(recipient)
         save({ status: 'sent', attempts, sentAt: now(), lastError: null })
         result.sent++
       } catch (error) {
         const lastError = error instanceof Error ? error.message.slice(0, 300) : 'Unknown error'
-        if (error instanceof NotAllowed) {
+        const retryAt = (afterMs = 0) => new Date(now().getTime() + Math.max(backoffMs(attempts), afterMs))
+        if (event.metric === UNSUBSCRIBE) {
+          // Someone asked us to stop, so this is tried until it works, whatever went wrong.
+          save({ status: 'pending', attempts, lastError, nextAttemptAt: retryAt(error instanceof RetryLater ? error.afterMs : 0) })
+          result.retrying++
+        } else if (error instanceof NotAllowed) {
           save({ status: 'blocked', attempts, lastError })
           result.blocked++
         } else if (error instanceof RetryLater && attempts < MAX_ATTEMPTS) {
-          save({ status: 'pending', attempts, lastError, nextAttemptAt: new Date(now().getTime() + Math.max(backoffMs(attempts), error.afterMs ?? 0)) })
+          save({ status: 'pending', attempts, lastError, nextAttemptAt: retryAt(error.afterMs) })
           result.retrying++
         } else {
           save({ status: 'failed', attempts, lastError })

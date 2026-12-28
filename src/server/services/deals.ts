@@ -44,8 +44,9 @@ export interface Site {
 
 export type Deal = typeof deal.$inferSelect
 
-export function dealUrl(site: Site, d: Pick<Deal, 'id' | 'slug'>, homeownerId?: string): string {
-  return `${site.appUrl}/d/${d.slug}${homeownerId ? `?via=email&h=${linkToken(site.authSecret, d.id, homeownerId)}` : ''}`
+/** With a homeowner id this is their personal link. `via` keeps visits from inside the app out of the email counts. */
+export function dealUrl(site: Site, d: Pick<Deal, 'id' | 'slug'>, homeownerId?: string, via: 'email' | 'link' = 'email'): string {
+  return `${site.appUrl}/d/${d.slug}${homeownerId ? `?via=${via}&h=${linkToken(site.authSecret, d.id, homeownerId)}` : ''}`
 }
 
 /** Facts every message about a deal needs. */

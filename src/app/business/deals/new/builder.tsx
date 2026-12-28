@@ -3,10 +3,9 @@
 import { useActionState, useId, useState } from 'react'
 import { Button } from '@/components/button'
 import { Field } from '@/components/field'
-import { money, plural } from '@/components/format'
+import { money } from '@/components/format'
 import { Notice } from '@/components/notice'
 import { StreetStrip } from '@/components/street-strip'
-import { PRIVACY_FLOOR } from '@/domain/config'
 import { priceTable, type PricingInput } from '@/domain/pricing'
 import { publishAction } from '../../actions'
 
@@ -15,11 +14,11 @@ interface Props {
   costs: Omit<PricingInput, 'customerShare'>
   minutesPerJob: number
   isEstimate: boolean
-  eligible: number
+  reach: string
   defaults: { serviceDate: string; cutoffDate: string; minHomes: number; maxHomes: number; customerShare: number }
 }
 
-export function DealBuilder({ area, costs, minutesPerJob, isEstimate, eligible, defaults }: Props) {
+export function DealBuilder({ area, costs, minutesPerJob, isEstimate, reach, defaults }: Props) {
   const [state, action, pending] = useActionState(publishAction, null)
   const [share, setShare] = useState(defaults.customerShare)
   const [maxHomes, setMaxHomes] = useState(defaults.maxHomes)
@@ -29,13 +28,12 @@ export function DealBuilder({ area, costs, minutesPerJob, isEstimate, eligible, 
   const prices = priceTable(spots, { ...costs, customerShare: share })
   const perMinute = costs.crewCostPerHourCents / 60
   const errors = state?.errors ?? {}
-  const people = eligible === 0 ? 'Nobody there can be alerted yet, so plan on flyers.' : eligible < PRIVACY_FLOOR ? 'Fewer than 5 people will get an alert.' : `${plural(eligible, 'person', 'people')} will get an alert.`
 
   return (
     <form action={action} className="py-6">
       <input type="hidden" name="areaId" value={area.id} />
       <h1 className="text-2xl sm:text-3xl">Open a block on {area.label}</h1>
-      <p className="mt-2 text-slate">{Math.round(costs.roundTripMinutes)} minutes of driving, there and back{isEstimate ? ' (estimate)' : ''}. {people}</p>
+      <p className="mt-2 text-slate">{Math.round(costs.roundTripMinutes)} minutes of driving, there and back{isEstimate ? ' (estimate)' : ''}. {reach}</p>
       {Object.keys(errors).length > 0 && <div className="mt-6"><Notice tone="error">Fix the marked fields, then open the block.</Notice></div>}
 
       <div className="mt-8"><StreetStrip prices={prices} homesJoined={Math.min(Math.max(minHomes || 1, 1), spots)} /></div>

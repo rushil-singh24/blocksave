@@ -8,6 +8,7 @@ import { SiteHeader } from '@/components/site-header'
 import { StreetStrip } from '@/components/street-strip'
 import { TIME_ZONE } from '@/domain/config'
 import { showDate, showTime } from '@/domain/dates'
+import { serviceName } from '@/domain/services'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
 import { activeJoins, currentPrice, pricesFor } from '@/server/services/deals'
@@ -18,10 +19,8 @@ import { JoinForm } from './join-form'
 
 interface Props {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ h?: string; c?: string }>
+  searchParams: Promise<{ h?: string; c?: string; via?: string }>
 }
-
-const SERVICES: Record<string, string> = { 'gutter-cleaning': 'Gutter cleaning' }
 
 const load = cache((slug: string) =>
   db.select({ deal: schema.deal, shop: { name: schema.business.name, service: schema.business.service }, label: schema.area.label }).from(schema.deal)
@@ -30,7 +29,7 @@ const load = cache((slug: string) =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = load((await params).slug)
   // Personal links carry a token, so this page never passes its address to other sites.
-  return { title: found ? `${SERVICES[found.shop.service] ?? found.shop.service} on ${found.label}` : 'Not found', referrer: 'no-referrer', robots: { index: false } }
+  return { title: found ? `${serviceName(found.shop.service)} on ${found.label}` : 'Not found', referrer: 'no-referrer', robots: { index: false } }
 }
 
 const CLOSED = {
@@ -45,7 +44,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
   const found = load((await params).slug)
   if (!found) notFound()
   const { deal, shop, label } = found
-  const { h = null, c = null } = await searchParams
+  const { h = null, c = null, via } = await searchParams
   const homeownerId = readLinkToken(env.authSecret, deal.id, h)
   const flyer = flyerFor(db, deal.id, c)
   const joins = activeJoins(db, deal.id)
@@ -60,7 +59,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
     <>
       <SiteHeader tagline />
       <main className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
-        <h1 className="mt-4 text-2xl sm:text-3xl">{SERVICES[shop.service] ?? shop.service} on {label}</h1>
+        <h1 className="mt-4 text-2xl sm:text-3xl">{serviceName(shop.service)} on {label}</h1>
         <p className="mt-3 text-lg">{shop.name} will be on your street on <strong>{showDate(deal.serviceDate)}</strong>, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}.</p>
 
         <div className="mt-8"><StreetStrip prices={prices} homesJoined={joins.length} peakHomes={deal.peakHomes} /></div>
@@ -74,7 +73,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
           {deal.state !== 'open' ? <Notice>{CLOSED[deal.state]}</Notice>
             : joined ? <Notice><strong>You are on this block.</strong> Share this page with a neighbor to bring the price down for everyone.</Notice>
             : spots <= 0 ? <Notice>This block is full.</Notice>
-            : <JoinForm slug={deal.slug} via={homeownerId ? 'email' : flyer ? 'flyer' : 'link'} token={homeownerId ? h : null} code={flyer ? c : null} isKnown={homeownerId !== null}
+            : <JoinForm slug={deal.slug} via={homeownerId ? (via === 'link' ? 'link' : 'email') : flyer ? 'flyer' : 'link'} token={homeownerId ? h : null} code={flyer ? c : null} isKnown={homeownerId !== null}
                 joinPriceCents={currentPrice(prices, Math.max(deal.peakHomes, joins.length + 1))} updatesText={UPDATES_CONSENT.text} alertsText={ALERT_CONSENT.text} />}
         </div>
       </main>
