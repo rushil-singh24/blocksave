@@ -13,7 +13,7 @@ import { requireBusiness } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { site } from '@/server/runtime'
 import { activeJoins, dealUrl, pricesFor } from '@/server/services/deals'
-import { advanceAction, simulateAction } from '../../actions'
+import { advanceAction, remindAction, simulateAction } from '../../actions'
 import { BlockMap, KeepFresh } from './live'
 
 export const metadata: Metadata = { title: 'Block' }
@@ -62,6 +62,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
               <p className="mt-1 mb-4 text-slate">Stand in for real neighbors and real waiting.</p>
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" formAction={simulateAction}>Simulate neighbors</Button>
+                <Button type="submit" formAction={remindAction}>Send reminders now</Button>
                 <Button type="submit" formAction={advanceAction}>Advance to cutoff</Button>
               </div>
             </form>

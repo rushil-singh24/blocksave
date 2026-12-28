@@ -7,3 +7,5 @@ export const flowName = (metric: string) => `BlockSave: ${metric}`
 /** Klaviyo's own metrics that we read. */
 export const NATIVE = { received: 'Received Email', opened: 'Opened Email', clicked: 'Clicked Email' } as const
 export const ALERT_FLOW = flowName(METRICS.crewNearby)
+/** Emails covered by the alerts box. Every other email needs `email_ok`, which comes from the booking box. */
+export const ALERT_EMAILS: readonly string[] = [METRICS.crewNearby, METRICS.closingSoon]

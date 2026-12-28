@@ -9,7 +9,7 @@ In Klaviyo, open **Settings > API keys > Create private API key**. Choose a cust
 |---|---|---|
 | Accounts | Read | The sender address for the emails |
 | Events | Full | Send our events, read engagement back |
-| Flows | Full | Create the five drafts and check them |
+| Flows | Full | Create the seven drafts and check them |
 | Lists | Full | Create the homeowner list and add people to it |
 | Metrics | Read | Find metric ids |
 | Profiles | Full | Save a homeowner's neighborhood and services |
@@ -29,7 +29,7 @@ Only addresses on `EMAIL_ALLOWLIST` can be subscribed or sent an event with an e
 pnpm klaviyo:setup
 pnpm db:seed
 ```
-`klaviyo:setup` creates 8 metrics, 1 list, 5 templates, 5 flows and 2 segments. It can be run again at any time: it adds what is missing and updates changed emails.
+`klaviyo:setup` creates 9 metrics, 1 list, 7 templates, 7 flows and 2 segments. It can be run again at any time: it adds what is missing, updates changed emails and leaves flows that are already on as they are.
 `db:seed` clears the local database, sends the simulated history to Klaviyo and reads it back. Restart the app afterwards.
 
 | Flow | Starts on | Goes to |
@@ -39,8 +39,12 @@ pnpm db:seed
 | Price Dropped | A later join lowers the price | The same |
 | Deal Confirmed | The deadline passes with enough homes | The same |
 | Deal Not Filled | The deadline passes without enough homes | The same |
+| Closing Soon | About a day before the deadline | Subscribed people with alerts on who looked at the block and did not join |
+| Job Completed | The business marks the work as done | Subscribed people who ticked the booking box, for each home served |
 
-Smart Sending is off for all five. Otherwise Klaviyo could hold back a price drop because an alert went out earlier that day.
+The app decides when a reminder is due, and Klaviyo sends it at once. A delay inside the flow would not work, because each block has its own deadline and someone may join in the meantime. A reminder that is still waiting is dropped if that person joins or the block closes. The exact times are in `src/domain/config.ts`.
+
+Smart Sending is off for all seven. Otherwise Klaviyo could hold back a price drop because an alert went out earlier that day.
 
 ## 4. Turn the flows on
 Setup leaves every flow as a draft, so **no email is sent until you do this**. For each flow named `BlockSave: ...`:
@@ -55,3 +59,4 @@ A flow does not email people for events from before it went live. New accounts c
 - Simulated people have no email address in Klaviyo and are marked `is_simulated`, so no flow can email them.
 - Street addresses and surnames are never sent to Klaviyo.
 - Klaviyo keeps activity after a local reset. The app ignores blocks it does not know, but the two segments still count that activity. Rehearse in demo mode, or people who ignored three rehearsal alerts will be left out of the next one.
+- Only `Crew Nearby` counts as an alert in response rates and in the alert fatigue segment. A click in a reminder counts as a response, as in any other email.

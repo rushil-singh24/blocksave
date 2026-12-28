@@ -5,7 +5,7 @@ import { blockFigures, lessonFrom, type Responses } from '@/domain/results'
 import { METRICS } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, deal, dealJoin, engagement, JOIN_CHANNELS } from '../db/schema'
-import { activeJoins, currentPrice, dealFacts, membersOf, pricesFor, type Deal } from './deals'
+import { activeJoins, currentPrice, dealFacts, membersOf, pricesFor, type Deal, type Site } from './deals'
 import { enqueue } from './outbox'
 
 /** The block, only if this business owns it. */
@@ -19,7 +19,7 @@ export const canCompleteNow = (d: Pick<Deal, 'state' | 'isSimulated' | 'serviceD
 export type CompleteResult = { ok: true; served: number } | { ok: false; reason: 'not_found' | 'not_ready' | 'nobody' }
 
 /** Records which homes were done and closes the block. A second call changes nothing and queues nothing. */
-export function completeDeal(db: Db, businessId: string, dealId: string, joinIds: string[], now = new Date()): CompleteResult {
+export function completeDeal(db: Db, site: Site, businessId: string, dealId: string, joinIds: string[], now = new Date()): CompleteResult {
   return db.transaction((tx): CompleteResult => {
     const d = ownedDeal(db, businessId, dealId)
     if (!d) return { ok: false, reason: 'not_found' }
@@ -32,7 +32,13 @@ export function completeDeal(db: Db, businessId: string, dealId: string, joinIds
     assertMove(d.state, 'completed')
     tx.update(deal).set({ state: 'completed' }).where(eq(deal.id, dealId)).run()
     tx.update(dealJoin).set({ servedAt: now }).where(inArray(dealJoin.id, served.map((j) => j.id))).run()
-    const facts = { ...dealFacts(db, d), final_price: currentPrice(pricesFor(db, dealId), d.peakHomes) / 100, homes_served: served.length }
+    const prices = pricesFor(db, dealId)
+    const oneHome = prices[0]!.priceCents, final = currentPrice(prices, d.peakHomes)
+    const facts = {
+      ...dealFacts(db, d), final_price: final / 100, one_home_price: oneHome / 100, saved: final < oneHome ? (oneHome - final) / 100 : null, homes_served: served.length,
+      // For passing on, so it names nobody. `via=link` says it was shared.
+      share_link: `${site.appUrl}/signup?via=link`,
+    }
     enqueue(tx, membersOf(served).map((j) => ({
       id: `job-completed:${j.id}`, metric: METRICS.jobCompleted, homeownerId: j.homeownerId, dealId, properties: { ...facts, email_ok: j.wantsUpdates },
     })), now)

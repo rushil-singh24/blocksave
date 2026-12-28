@@ -28,7 +28,7 @@ export default async function EmailPreviewPage({ params }: { params: Promise<{ i
         <p className="pt-6"><Link href="/outbox" className="font-semibold text-sign underline underline-offset-4">Back to messages</Link></p>
         <h1 className="pt-3 text-2xl">{mail.subject}</h1>
         <p className="pt-1 pb-5 text-slate">To {row.person.name}. This is a preview, and it was not emailed.</p>
-        <iframe title="Email preview" srcDoc={mail.html} sandbox="allow-top-navigation-by-user-activation" className="h-[46rem] w-full border-2 border-curb bg-fog" />
+        <iframe title="Email preview" srcDoc={mail.html} sandbox="allow-top-navigation-by-user-activation" className="h-[54rem] w-full sm:h-[46rem] border-2 border-curb bg-fog" />
       </main>
     </>
   )

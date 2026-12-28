@@ -1,7 +1,8 @@
 import { and, asc, eq, inArray, lte, notInArray, or, sql } from 'drizzle-orm'
-import { NotAllowed, RetryLater, SUBSCRIBE, UNSUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
+import { METRICS, NotAllowed, RetryLater, SUBSCRIBE, UNSUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, homeowner, homeownerService, outbox } from '../db/schema'
+import { remindable } from './matching'
 
 const LEASE_MS = 60_000
 /** With 30-minute waits, this covers an outage of most of a day. */
@@ -52,6 +53,17 @@ const isTheirTurn = (now: Date) => {
   )
 }
 
+/** Waiting, or left behind by a process that died while sending. */
+const isReady = (now: Date) => or(eq(outbox.status, 'pending'), and(eq(outbox.status, 'sending'), lte(outbox.nextAttemptAt, now)))
+
+/** An outage can hold a reminder back until its reader has joined or the block has closed. Such a reminder is dropped. */
+function dropOldReminders(tx: Tx, now: Date) {
+  const ready = tx.select({ id: outbox.id, dealId: outbox.dealId, homeownerId: outbox.homeownerId }).from(outbox).where(and(eq(outbox.metric, METRICS.closingSoon), isReady(now))).all()
+  const allowed = new Map([...new Set(ready.map((r) => r.dealId!))].map((id) => [id, new Set(remindable(tx, id, now).map((p) => p.id))]))
+  const old = ready.filter((r) => !allowed.get(r.dealId!)!.has(r.homeownerId)).map((r) => r.id)
+  if (old.length) tx.delete(outbox).where(inArray(outbox.id, old)).run()
+}
+
 /** Sends everything that is due. A failure delays that event and never reaches the person who joined. */
 export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () => new Date()) {
   const result = { sent: 0, blocked: 0, retrying: 0, failed: 0 }
@@ -59,7 +71,8 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () =>
     // Claim a batch. If this process dies, the lease runs out and the rows are picked up again.
     const batch = db.transaction((tx) => {
       // Only the latest choice counts. The consent table keeps the full history.
-      tx.delete(outbox).where(and(inArray(outbox.metric, CHOICES), or(eq(outbox.status, 'pending'), and(eq(outbox.status, 'sending'), lte(outbox.nextAttemptAt, now()))), isReplaced)).run()
+      tx.delete(outbox).where(and(inArray(outbox.metric, CHOICES), isReady(now()), isReplaced)).run()
+      dropOldReminders(tx, now())
       const due = tx.select({ event: outbox, person: homeowner }).from(outbox).innerJoin(homeowner, eq(outbox.homeownerId, homeowner.id))
         .where(and(inArray(outbox.status, ['pending', 'sending']), lte(outbox.nextAttemptAt, now()), isTheirTurn(now()))).orderBy(asc(outbox.occurredAt)).limit(BATCH).all()
       if (due.length) {
