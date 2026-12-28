@@ -9,7 +9,7 @@ const HOUSES = [
   { body: 'M3 50V28L13 18h14l10 10v22Z', windows: ['M9 31h8v7H9Z'], door: 'M23 50V34h7v16Z' },
 ] as const
 
-function House({ shape, joined }: { shape: number; joined: boolean }) {
+export function House({ shape, joined }: { shape: number; joined: boolean }) {
   const house = HOUSES[shape % HOUSES.length]!
   const cutout = `transition-colors duration-[450ms] ${joined ? 'fill-paper' : 'fill-transparent stroke-control'}`
   return (

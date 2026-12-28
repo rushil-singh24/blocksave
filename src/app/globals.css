@@ -68,3 +68,13 @@
     animation-duration: 0.01ms !important;
   }
 }
+
+/* A page with a print sheet prints that sheet and nothing else. */
+@media print {
+  body:has([data-print-sheet]) {
+    padding: 0;
+    background: none;
+    > header { display: none; }
+    > main { max-width: none; margin: 0; padding: 0; }
+  }
+}
