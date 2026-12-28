@@ -36,10 +36,10 @@ One trip saves the crew driving and setup time. BlockSave turns those minutes in
 | Homes on the block | Each home pays |
 |---|---|
 | 1 | $189 |
-| 2 | $147 |
-| 3 to 4 | $132 |
-| 5 to 7 | $122 |
-| 8 | $117 |
+| 2 | $146 |
+| 3 to 4 | $131 |
+| 5 to 7 | $121 |
+| 8 | $116 |
 
 These are the example prices for Maria's shop. She can change any of them, but a price can never rise as homes join.
 
