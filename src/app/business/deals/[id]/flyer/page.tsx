@@ -52,7 +52,7 @@ export default async function FlyerPage({ params, searchParams }: { params: Prom
               <ol className="mt-2 list-decimal space-y-1 pl-5">
                 <li>Set this line in <code>.env.local</code>: <code className="font-semibold break-all">APP_URL={networkUrl()}</code></li>
                 {/* The development server refuses other devices, so a phone would load the page but its scan would not count. */}
-                <li>Stop BlockSave and start it with <code className="font-semibold">pnpm build && pnpm start</code>, then open this page again.</li>
+                <li>Stop BlockSave and start it with <code className="font-semibold">pnpm dev</code>, then open this page again.</li>
                 <li>Scan with a phone on the same Wi-Fi.</li>
               </ol>
             </Notice>
