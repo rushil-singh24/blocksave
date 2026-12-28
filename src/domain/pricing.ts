@@ -9,6 +9,8 @@ export interface PricingInput {
   hopMinutes: number
   /** Work saved on each extra home when jobs are close together, such as unloading once. */
   setupMinutesSaved?: number
+  /** Work time at one home. With it, a bigger block never earns the business less than a smaller one. */
+  minutesPerJob?: number
   /** Share of the savings given to customers, from 0 to 1. */
   customerShare: number
 }
@@ -37,8 +39,21 @@ export function discountPerHomeCents(homes: number, input: PricingInput): number
 
 /** Every home in a range gets the discount its smallest size has earned, so the price never gives away more than was saved. */
 export function priceCents(homes: number, input: PricingInput): number {
-  const size = RANGE_STARTS.findLast((start) => start <= homes) ?? 1
-  return Math.max(input.lowestPriceCents, input.basePriceCents - discountPerHomeCents(size, input))
+  let price = Math.max(input.lowestPriceCents, input.basePriceCents)
+  for (const size of RANGE_STARTS) {
+    if (size > Math.max(1, homes)) break
+    const discounted = Math.max(input.lowestPriceCents, input.basePriceCents - discountPerHomeCents(size, input))
+    // Never above the price of the range before, because homeowners are promised it only drops.
+    price = Math.min(price, Math.max(discounted, size > 1 ? worthwhileCents(size, price, input) : 0))
+  }
+  return price
+}
+
+/** The lowest whole-dollar price at which `homes` earn at least as much as one home fewer did at `previousCents`. */
+function worthwhileCents(homes: number, previousCents: number, input: PricingInput): number {
+  if (input.minutesPerJob === undefined) return 0
+  const oneMoreHome = (input.crewCostPerHourCents / 60) * (input.minutesPerJob + input.hopMinutes - (input.setupMinutesSaved ?? 0))
+  return Math.ceil(((homes - 1) * previousCents + oneMoreHome) / homes / 100 - 1e-9) * 100
 }
 
 /** The full table, from 1 home to `maxHomes`. Frozen when a deal is published. */

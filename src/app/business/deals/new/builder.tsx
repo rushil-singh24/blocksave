@@ -68,7 +68,7 @@ export function DealBuilder({ job, main, nearby, costs, minutesPerJob, isEstimat
   const extra = nearby.filter((a) => extraIds.includes(a.id))
   const chosenIds = useMemo(() => [main.id, ...extraIds], [main.id, extraIds])
   const spots = whole(maxHomes, 2, MAX_HOMES), minimum = whole(minHomes, 1, spots)
-  const pricing: PricingInput = { ...costs, customerShare: share, hopMinutes: blockHopMinutes(at(main), extra.map(at)) }
+  const pricing: PricingInput = { ...costs, minutesPerJob, customerShare: share, hopMinutes: blockHopMinutes(at(main), extra.map(at)) }
   const suggested = priceTable(spots, pricing)
   const boxes = rangeStarts(spots).map((from) => typed[from] ?? dollars(suggested[from - 1]!.priceCents))
   const own = withOwnPrices(suggested, boxes.map((text) => centsFrom(text) ?? NaN))

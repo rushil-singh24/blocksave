@@ -125,6 +125,7 @@ export function Planner({ children, areas, jobs, shop, date, dateLabel, focus, c
             <input id={milesId} type="range" min={1} max={shop.radiusMiles} step={1} value={miles} aria-valuetext={`${miles} miles from your shop`}
               onChange={(e) => { setMiles(e.target.valueAsNumber); setSelectedId(null) }} className="h-11 min-w-32 flex-1 cursor-pointer accent-sign" />
           </label>
+          {miles === shop.radiusMiles && <p className="text-sm text-slate">This is your full travel radius. <Link href="/business/settings" className="font-semibold text-sign underline underline-offset-4">Change it in shop settings</Link></p>}
           <div className="relative mt-2">
             <StreetMap label="Map of neighborhoods in your travel area" areas={shaded} pins={jobs} shop={reach} selectedId={selectedId} onSelect={(id) => pick(id, true)} className="h-80 sm:h-[26rem] lg:h-[calc(100dvh-22rem)] lg:max-h-[34rem] lg:min-h-[26rem]" />
             {selectedId && <button type="button" onClick={() => setSelectedId(null)} className="absolute top-2 left-2 min-h-11 cursor-pointer rounded-control border-2 border-sign bg-paper px-3 font-semibold text-sign">Show whole area</button>}

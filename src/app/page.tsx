@@ -8,7 +8,7 @@ import { ExampleBlock } from './example-block'
 
 const examplePrices = priceTable(8, {
   basePriceCents: 18900, lowestPriceCents: 11900, crewCostPerHourCents: 13000,
-  roundTripMinutes: 50, hopMinutes: 3, customerShare: DEFAULT_CUSTOMER_SHARE,
+  minutesPerJob: 40, roundTripMinutes: 50, hopMinutes: 3, customerShare: DEFAULT_CUSTOMER_SHARE,
 })
 
 /** In the order it happens. Each step says what both sides do. */

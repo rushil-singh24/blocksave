@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { inputClass } from '@/components/field'
 import { money, rangeLabel } from '@/components/format'
 import { centsFrom } from '@/domain/money'
-import { rangeStarts, type PriceLevel, type PricingInput } from '@/domain/pricing'
+import { discountPerHomeCents, rangeStarts, type PriceLevel, type PricingInput } from '@/domain/pricing'
 import { earningsCents } from '@/domain/ranking'
 
 const wholeDollars = (cents: number) => money(Math.round(cents / 100) * 100)
@@ -17,7 +17,8 @@ function HowSuggested({ level, pricing }: { level: PriceLevel; pricing: PricingI
       <strong>How we suggest a price:</strong> one trip for {level.homes} homes saves {Math.round(level.savedMinutes)} crew minutes of driving and setup. At {money(Math.round(perMinute))} a minute
       that is {wholeDollars(level.savedMinutes * perMinute)}. Giving customers {Math.round(pricing.customerShare * 100)}% and splitting it {level.homes} ways {atLowest
         ? `would go below your lowest price, so we stop at ${money(level.priceCents)}.`
-        : `takes ${money(pricing.basePriceCents - level.priceCents)} off each home, so ${money(level.priceCents)}.`}
+        : `takes ${money(discountPerHomeCents(level.homes, pricing))} off each home, so ${money(pricing.basePriceCents - discountPerHomeCents(level.homes, pricing))}.`}
+      {' '}We never suggest a price where one more home would earn you less.
     </p>
   )
 }

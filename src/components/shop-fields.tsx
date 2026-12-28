@@ -14,7 +14,7 @@ export type FieldErrors = Partial<Record<string, string[]>>
 
 /** A typical trip, so the numbers show an effect before any neighborhood is known. */
 const EXAMPLE = { roundTripMinutes: 50, hopMinutes: 3 }
-const SAMPLE = { basePrice: 180, lowestPrice: 110, crewCostPerHour: 120, homesPerDay: 6 }
+const SAMPLE = { minutesPerJob: 40, basePrice: 180, lowestPrice: 110, crewCostPerHour: 120, homesPerDay: 6 }
 
 export function FormSection({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -34,6 +34,7 @@ function PricePreview({ values }: { values: ShopValues }) {
   const spots = Math.min(12, Math.max(3, typed('homesPerDay') ?? SAMPLE.homesPerDay))
   const prices = priceTable(spots, {
     ...EXAMPLE, basePriceCents: base * 100, lowestPriceCents: lowest * 100, crewCostPerHourCents: (typed('crewCostPerHour') ?? SAMPLE.crewCostPerHour) * 100, customerShare: DEFAULT_CUSTOMER_SHARE,
+    minutesPerJob: typed('minutesPerJob') ?? SAMPLE.minutesPerJob,
     setupMinutesSaved: /^\d+$/.test(values.setupMinutesSaved.trim()) ? Math.min(60, Number(values.setupMinutesSaved)) : 0,
   })
   const last = priceRanges(prices).at(-1)!

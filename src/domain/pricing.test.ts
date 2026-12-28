@@ -42,6 +42,23 @@ describe('pricing', () => {
     }
   })
 
+  it('never suggests a price where one more home earns the business less', () => {
+    for (const minutesPerJob of [15, 40, 90])
+      for (const roundTripMinutes of [16, 54, 90])
+        for (const customerShare of [0.4, 0.7, 1]) {
+          const shop = input({ basePriceCents: 18900, lowestPriceCents: 5000, crewCostPerHourCents: 13000, roundTripMinutes, customerShare, minutesPerJob, setupMinutesSaved: 5 })
+          const cost = (13000 / 60) * (minutesPerJob + shop.hopMinutes - 5)
+          const prices = priceTable(12, shop).map((p) => p.priceCents)
+          prices.forEach((p, i) => {
+            if (i === 0) return
+            expect(p).toBeLessThanOrEqual(prices[i - 1]!)
+            // When a home costs more than it pays, no allowed price can help, so the price stays level.
+            const gain = (i + 1) * p - i * prices[i - 1]! - cost
+            expect(gain >= -1e-6 || p === prices[i - 1]).toBe(true)
+          })
+        }
+  })
+
   it('counts setup saved on every home after the first', () => {
     expect(savedMinutes(4, input({ setupMinutesSaved: 5 }))).toBe(3 * 27 + 3 * 5)
     expect(savedMinutes(1, input({ setupMinutesSaved: 5 }))).toBe(0)
