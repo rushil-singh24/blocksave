@@ -1,0 +1,94 @@
+/* Every length is a multiple of --in. In print that is a real inch. On screen it is
+   1/8.5 of the preview's width, so the preview has exactly the printed layout. */
+.frame { container-type: inline-size; }
+
+.sheet {
+  --in: calc(100cqw / 8.5);
+  position: relative;
+  display: flex;
+  width: calc(var(--in) * 8.5);
+  height: calc(var(--in) * 11);
+  overflow: hidden;
+  background: #fff;
+  color: var(--color-asphalt);
+  outline: 1px solid var(--color-control);
+  /* Keeps the sign and price plates when the browser's "background graphics" option is off. */
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.panel { display: flex; flex-direction: column; justify-content: space-between; height: 100%; line-height: 1.3; }
+.panel h2, .panel h3, .lead, .date { font-family: var(--font-sign); font-weight: 800; letter-spacing: -0.015em; }
+.letter { width: 100%; padding: calc(var(--in) * 0.45) calc(var(--in) * 0.5) calc(var(--in) * 0.4); font-size: calc(var(--in) * 0.2); }
+.hanger { position: relative; width: 50%; padding: calc(var(--in) * 2.1) calc(var(--in) * 0.35) calc(var(--in) * 0.4); font-size: calc(var(--in) * 0.145); }
+
+/* Headline */
+.lead { font-size: calc(var(--in) * 0.42); line-height: 1; }
+.hanger .lead { font-size: calc(var(--in) * 0.3); }
+.sign { margin-top: calc(var(--in) * 0.14); padding: calc(var(--in) * 0.07); border-radius: calc(var(--in) * 0.14); background: var(--color-sign); color: #fff; }
+.sign > span { display: block; padding: calc(var(--in) * 0.17) calc(var(--in) * 0.15) calc(var(--in) * 0.1); border: calc(var(--in) * 0.035) solid #fff; border-radius: calc(var(--in) * 0.09); text-align: center; }
+.sign strong { display: block; font-size: calc(var(--in) * var(--size)); font-weight: 900; line-height: 1; }
+.sign small { display: block; margin-top: calc(var(--in) * 0.04); font-size: calc(var(--in) * 0.26); line-height: 1.1; letter-spacing: 0; }
+.hanger .sign { margin-top: calc(var(--in) * 0.1); padding: calc(var(--in) * 0.05); }
+.hanger .sign > span { padding: calc(var(--in) * 0.13) calc(var(--in) * 0.08) calc(var(--in) * 0.07); border-width: calc(var(--in) * 0.025); }
+.hanger .sign small { font-size: calc(var(--in) * 0.18); }
+.date { margin-top: calc(var(--in) * 0.24); font-size: calc(var(--in) * var(--size)); font-weight: 900; line-height: 1; }
+.who { margin-top: calc(var(--in) * 0.06); font-size: calc(var(--in) * 0.23); }
+.hanger .date { margin-top: calc(var(--in) * 0.17); }
+.hanger .who { font-size: calc(var(--in) * 0.155); }
+
+/* Prices */
+.offer { font-size: calc(var(--in) * 0.32); line-height: 1.15; }
+.hanger .offer { font-size: calc(var(--in) * 0.21); }
+/* A line break may only fall between the two sentences. */
+.offer span { display: inline-block; }
+.plates { position: relative; height: calc(var(--in) * 0.62); margin: 0 calc(var(--in) * 0.2) calc(var(--in) * -0.2); }
+.plates > span { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; translate: -50% 0; }
+.plates > span::after { content: ''; width: calc(var(--in) * 0.045); height: calc(var(--in) * 0.14); background: var(--color-asphalt); }
+.plates b { padding: calc(var(--in) * 0.075) calc(var(--in) * 0.09) calc(var(--in) * 0.03); border: calc(var(--in) * 0.02) solid var(--color-asphalt); border-radius: calc(var(--in) * 0.06); background: var(--color-amber); font-family: var(--font-sign); font-size: calc(var(--in) * var(--size)); font-weight: 900; line-height: 1; }
+.houses, .levels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-inline: calc(var(--in) * 0.2); text-align: center; }
+.houses { align-items: end; }
+.houses > span { display: flex; justify-content: center; padding-inline: calc(var(--in) * 0.03); }
+.houses svg { width: 100%; max-width: calc(var(--in) * 0.72); }
+.houses path { stroke: var(--color-asphalt); }
+.road { display: flex; align-items: center; height: calc(var(--in) * 0.17); background: var(--color-asphalt); }
+.road i { width: 100%; height: calc(var(--in) * 0.025); background: repeating-linear-gradient(90deg, #fff 0 calc(var(--in) * 0.2), transparent calc(var(--in) * 0.2) calc(var(--in) * 0.4)); }
+.levels { margin-top: calc(var(--in) * 0.06); font-size: calc(var(--in) * var(--size)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.minimum { margin-top: calc(var(--in) * 0.08); }
+.hanger .plates { height: calc(var(--in) * 0.52); margin-bottom: calc(var(--in) * -0.08); }
+.hanger .plates, .hanger .houses { margin-inline: calc(var(--in) * 0.18); }
+
+/* Joining */
+.join { display: grid; grid-template-columns: calc(var(--in) * 2.85) 1fr; gap: calc(var(--in) * 0.25); align-items: center; padding-top: calc(var(--in) * 0.05); border-top: calc(var(--in) * 0.03) solid var(--color-asphalt); }
+/* The code's own white border is the quiet zone, so nothing here may overlap the drawing.
+   It slides into the page margin to line the squares up with the text above. */
+.code { text-align: center; }
+.letter .code { margin-left: calc(var(--in) * -0.3); }
+.code svg { display: block; width: 100%; }
+.code p { font-size: calc(var(--in) * var(--size)); font-weight: 700; white-space: nowrap; }
+.how p { text-wrap: pretty; }
+.how > * + * { margin-top: calc(var(--in) * 0.12); }
+.how h3 { font-size: calc(var(--in) * 0.52); font-weight: 900; line-height: 1; }
+.by { font-size: calc(var(--in) * 0.25); line-height: 1.2; }
+.hanger .join { display: block; }
+.hanger .code svg { width: calc(var(--in) * 2.2); margin-inline: auto; }
+.hanger .how { margin-top: calc(var(--in) * 0.1); }
+.hanger .how > * + * { margin-top: calc(var(--in) * 0.05); }
+.hanger .how h3 { font-size: calc(var(--in) * 0.3); }
+.hanger .by { font-size: calc(var(--in) * 0.17); }
+
+.panel footer { display: flex; align-items: center; gap: calc(var(--in) * 0.14); font-size: calc(var(--in) * 0.17); }
+.hanger footer { font-size: calc(var(--in) * 0.125); }
+.brand { flex: none; padding: calc(var(--in) * 0.025); border-radius: calc(var(--in) * 0.05); background: var(--color-sign); color: #fff; font-family: var(--font-sign); font-size: calc(var(--in) * 0.2); font-weight: 800; line-height: 1; }
+.brand span { display: block; padding: calc(var(--in) * 0.05) calc(var(--in) * 0.08) calc(var(--in) * 0.02); border: calc(var(--in) * 0.015) solid #fff; border-radius: calc(var(--in) * 0.03); }
+.hanger .brand { font-size: calc(var(--in) * 0.15); }
+
+/* Door hanger: a hole for the knob, a slit to reach it, and a line between the two copies. */
+.hole { position: absolute; top: calc(var(--in) * 0.45); left: 50%; display: grid; place-items: center; width: calc(var(--in) * 1.4); height: calc(var(--in) * 1.4); border: calc(var(--in) * 0.015) dashed var(--color-asphalt); border-radius: 50%; translate: -50% 0; font-size: calc(var(--in) * 0.12); }
+.hole::before { content: ''; position: absolute; bottom: 100%; left: 50%; height: calc(var(--in) * 0.45); border-left: calc(var(--in) * 0.015) dashed var(--color-asphalt); }
+.cut { position: absolute; inset-block: 0; left: 50%; border-left: calc(var(--in) * 0.015) dashed var(--color-asphalt); }
+
+@media print {
+  .frame { container-type: normal; }
+  .sheet { --in: 1in; outline: 0; break-inside: avoid; }
+}
