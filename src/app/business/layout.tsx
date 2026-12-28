@@ -8,7 +8,7 @@ export default async function BusinessLayout({ children }: { children: ReactNode
     <>
       <div className="print:hidden">
         <SiteHeader home="/business" signOut links={[
-          { href: '/business', label: 'Neighborhoods' }, { href: '/business/deals', label: 'Your blocks' },
+          { href: '/business', label: 'Calendar' }, { href: '/business/deals', label: 'Your blocks' },
           { href: '/business/dashboard', label: 'Dashboard' }, { href: '/business/settings', label: 'Shop settings' },
         ]} />
       </div>
