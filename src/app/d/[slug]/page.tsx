@@ -58,6 +58,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
   const flyer = flyerFor(db, deal.id, c)
   const joins = activeJoins(db, deal.id)
   const mine = joinByLink(db, env.authSecret, deal.id, { h, j })
+  const mustConfirm = mine?.wantsUpdates && !!mine.homeownerId && db.select({ stopped: schema.homeowner.emailsStopped }).from(schema.homeowner).where(eq(schema.homeowner.id, mine.homeownerId)).get()?.stopped
   const hasCustomer = joins.some((join) => join.channel === 'customer')
   const prices = pricesFor(db, deal.id)
   const { nowCents, joinCents, rows } = describeOffer({ prices, homes: joins.length, peakHomes: deal.peakHomes, isIn: mine !== undefined })
@@ -89,7 +90,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
               <ShowTop />
               <h2 className="text-xl">You are on this block</h2>
               <p className="mt-1">Your price is <strong>{money(nowCents)} or less</strong>. It can still drop as neighbors join, and it never goes up.</p>
-              <p className="mt-1">{mine.wantsUpdates ? 'We will email you about this booking.' : 'You did not ask for booking emails, so save this page to check back.'}</p>
+              <p className="mt-1">{mustConfirm ? 'This email address stopped our emails before. To hear about this booking, open the confirmation link sent to that inbox.' : mine.wantsUpdates ? 'We will email you about this booking.' : 'You did not ask for booking emails, so save this page to check back.'}</p>
             </Notice>
           </div>
         )}

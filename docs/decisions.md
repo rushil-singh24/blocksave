@@ -65,3 +65,10 @@
 | 2026-12-27 | The public demo gives each visitor their own in-memory copy of the sample data | Visitors cannot break each other's demo, nothing is kept, and the app needs no changes to its screens |
 | 2026-12-27 | The public demo refuses to start with a Klaviyo key | It can never send an email, whoever visits |
 | 2026-12-27 | Accessibility was checked with axe on every screen and six of the seven emails, and by keyboard on the main steps | No failures were left. axe is not a dependency, because its license is not on our list |
+| 2026-12-27 | After a stop, only a double opt-in from that inbox turns emails back on, from any form or page | Anyone can type an address, and the subscribe call clears earlier unsubscribes. The app also holds back every email until Klaviyo reports the confirmation |
+| 2026-12-27 | Klaviyo is asked whether someone has unsubscribed right before each subscribe | They may have unsubscribed minutes ago, before we read it back |
+| 2026-12-27 | A confirmation email is asked for at most once a day per person | Someone else's form entries must not flood an inbox |
+| 2026-12-27 | Engaged people and people who have never had an alert hear first, the rest 24 hours later if spots are left | Fewer wasted emails. New people have had no chance to respond yet. Everyone hears at once when waiting would leave under a day to answer |
+| 2026-12-27 | A click counts for the block in its link, and clicks Klaviyo marks as bots are ignored | The last alert someone received is only a guess. Klaviyo's own segments still count bot clicks |
+| 2026-12-27 | With Klaviyo, responses are read every 5 minutes, and rank changes are measured against one saved standing for a day | Small updates would otherwise hide the change they add up to |
+| 2026-12-27 | "Simulate neighbors" also plays the next day, when the rest of the neighborhood hears | A demo cannot wait a day |

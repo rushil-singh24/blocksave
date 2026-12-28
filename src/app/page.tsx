@@ -9,9 +9,10 @@ import { env } from '@/server/env'
 import { tryAsAction } from './sign-in/actions'
 import { ExampleBlock } from './example-block'
 
+/** The same business and street as the demo, so the prices here match what visitors see there. */
 const examplePrices = priceTable(8, {
-  basePriceCents: 18900, lowestPriceCents: 11900, crewCostPerHourCents: 13000,
-  minutesPerJob: 40, roundTripMinutes: 50, hopMinutes: 3, customerShare: DEFAULT_CUSTOMER_SHARE,
+  basePriceCents: 18900, lowestPriceCents: 10900, crewCostPerHourCents: 13000, setupMinutesSaved: 5,
+  minutesPerJob: 40, roundTripMinutes: 55, hopMinutes: 2.2, customerShare: DEFAULT_CUSTOMER_SHARE,
 })
 
 /** In the order it happens. Each step says what both sides do. */

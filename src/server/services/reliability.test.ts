@@ -31,6 +31,7 @@ const client = {
     if (network === 'answer lost') throw lost()
   }) },
   profiles: {
+    getProfiles: async () => { if (network === 'down') throw lost(); return { body: { data: [] } } },
     createOrUpdateProfile: async () => { if (network === 'down') throw lost() },
     bulkSubscribeProfiles: async (body: { data: { attributes: { profiles: { data: { attributes: { email: string } }[] } } } }) => { subscribed.push(body.data.attributes.profiles.data[0]!.attributes.email) },
   },
@@ -69,6 +70,8 @@ describe('when Klaviyo cannot be reached', () => {
     await send(['pat@example.org'], 0.9)
     expect(subscribed).toEqual(['pat@example.org'])
     expect(requests.filter((id) => id === `deal-joined:${joinId}`)).toHaveLength(1)
+    // The last alerts are for people who were not first in line.
+    await send(['pat@example.org'], 25)
     expect(db.select().from(s.outbox).all().filter((r) => r.status !== 'sent')).toEqual([])
   })
 })

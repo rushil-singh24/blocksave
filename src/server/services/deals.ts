@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { and, asc, eq, isNull, lte } from 'drizzle-orm'
 import { z } from 'zod'
+import { FIRST_LOOK } from '@/domain/config'
 import { localDate, localTime, showDate, showTime } from '@/domain/dates'
 import { assertMove, stateAtCutoff } from '@/domain/deal-state'
 import { blockHopMinutes } from '@/domain/geo'
@@ -9,7 +10,7 @@ import { serviceName } from '@/domain/services'
 import { METRICS } from '@/integrations/messaging/types'
 import type { RoutingProvider } from '@/integrations/routing/provider'
 import type { Db } from '../db/client'
-import { area, business, deal, dealAlert, dealJoin, dealPrice, flyerBatch, job } from '../db/schema'
+import { area, business, deal, dealAlert, dealJoin, dealPrice, flyerBatch, job, outbox } from '../db/schema'
 import type { Business } from './insights'
 import { linkToken } from './links'
 import { eligibleHomeowners } from './matching'
@@ -132,15 +133,28 @@ export async function publishDeal(db: Db, provider: RoutingProvider, site: Site,
     }
 
     const people = [place, ...extra].flatMap((a) => eligibleHomeowners(db, shop.service, input.serviceDate, a.id, now)).filter((p) => normalizeAddress(p.address) !== homeKey)
+    const heardBefore = new Set(tx.selectDistinct({ id: dealAlert.homeownerId }).from(dealAlert).all().map((a) => a.id))
     if (people.length) tx.insert(dealAlert).values(people.map((p) => ({ dealId: created.id, homeownerId: p.id }))).run()
     const facts = dealFacts(db, created)
     const startHomes = booked ? 2 : 1
-    enqueue(tx, people.map((p) => ({
+    const alerts = (group: typeof people) => group.map((p) => ({
       id: `crew-nearby:${created.id}:${p.id}`, metric: METRICS.crewNearby, homeownerId: p.id, dealId: created.id,
       properties: { ...facts, start_price: currentPrice(prices, startHomes) / 100, best_price: prices.at(-1)!.priceCents / 100, best_price_homes: prices.find((l) => l.priceCents === prices.at(-1)!.priceCents)!.homes, min_homes: created.minHomes, street: streetFor(prices, booked ? 1 : 0), link: dealUrl(site, created, p.id) },
-    })), now)
+    }))
+    // People who usually respond hear first, and so do new ones, who have not had a chance to. The rest hear only if there are spots left.
+    const first = people.filter((p) => p.isEngaged || !heardBefore.has(p.id))
+    const nextTurn = new Date(now.getTime() + FIRST_LOOK.waitHours * 3_600_000)
+    const canWait = first.length > 0 && created.cutoffAt.getTime() - nextTurn.getTime() >= FIRST_LOOK.noticeHours * 3_600_000
+    enqueue(tx, alerts(canWait ? first : people), now)
+    if (canWait) enqueue(tx, alerts(people.filter((p) => !first.includes(p))), nextTurn)
     return created
   }, { behavior: 'immediate' })
+}
+
+/** Who has had the alert so far, and whether more people are waiting for their turn. */
+export function alertsFor(db: Db, dealId: string, now = new Date()): { homeownerIds: string[]; isMoreComing: boolean } {
+  const all = db.select({ id: outbox.homeownerId, at: outbox.occurredAt }).from(outbox).where(and(eq(outbox.dealId, dealId), eq(outbox.metric, METRICS.crewNearby))).all()
+  return { homeownerIds: all.filter((a) => a.at <= now).map((a) => a.id), isMoreComing: all.some((a) => a.at > now) }
 }
 
 /** Settles every open deal whose cutoff has passed. Safe to run as often as you like. */

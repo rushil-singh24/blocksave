@@ -47,8 +47,8 @@ beforeEach(async () => {
 })
 
 describe('who gets a reminder', () => {
-  it('is everyone who looked and did not join, once, about a day before the deadline', () => {
-    simulateNeighbors(db, site, d.id)
+  it('is everyone who looked and did not join, once, about a day before the deadline', async () => {
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     expect([queueReminders(db, site), queueReminders(db, site, beforeCutoff(25))]).toEqual([0, 0])
     expect(queueReminders(db, site, beforeCutoff(23))).toBe(4)
     expect([queueReminders(db, site, beforeCutoff(23)), queueReminders(db, site, beforeCutoff(10)), remindLookers(db, site, d.id, d.cutoffAt, beforeCutoff(9))]).toEqual([0, 0, 0])
@@ -167,7 +167,7 @@ describe('an outage around the deadline', () => {
 describe('reminders and the figures', () => {
   it('never count as another alert', async () => {
     const gateway = demoGateway(db)
-    simulateNeighbors(db, site, d.id)
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     await drainOutbox(db, gateway)
     await syncEngagement(db, gateway, estimateProvider)
     const figures = async () => {
@@ -189,8 +189,8 @@ describe('the follow-up', () => {
     closeDueDeals(db, site, d.cutoffAt)
     completeDeal(db, site, shop.id, d.id, activeJoins(db, d.id).map((j) => j.id), localTime(d.serviceDate, '17:00'))
   }
-  it('gives the price, the saving and a link that names nobody', () => {
-    simulateNeighbors(db, site, d.id)
+  it('gives the price, the saving and a link that names nobody', async () => {
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     finish()
     const prices = pricesFor(db, d.id)
     expect(followUps()).toHaveLength(4)
@@ -200,16 +200,16 @@ describe('the follow-up', () => {
       expect(previewEmail(METRICS.jobCompleted, properties)!.html).toContain(`so you saved $${properties.saved}`)
     }
   })
-  it('leaves savings out when there were none', () => {
+  it('leaves savings out when there were none', async () => {
     db.update(s.dealPrice).set({ priceCents: 18900 }).where(eq(s.dealPrice.dealId, d.id)).run()
-    simulateNeighbors(db, site, d.id)
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     finish()
     const { properties } = followUps()[0]!
     expect(properties.saved).toBeNull()
     expect(previewEmail(METRICS.jobCompleted, properties)!.html).not.toMatch(/saved|less than/)
   })
-  it('emails only people who asked for booking emails', () => {
-    simulateNeighbors(db, site, d.id)
+  it('emails only people who asked for booking emails', async () => {
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     const [quiet] = activeJoins(db, d.id)
     db.update(s.dealJoin).set({ wantsUpdates: false }).where(eq(s.dealJoin.id, quiet!.id)).run()
     finish()

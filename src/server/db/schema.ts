@@ -131,6 +131,11 @@ export const homeowner = sqliteTable('homeowner', {
   signupSource: text('signup_source', { enum: CHANNELS }).notNull(),
   /** Current alert status. The consent table holds the history. */
   alertsOn: flag('alerts_on'),
+  /** They unsubscribed or stopped all emails. Only a confirmation from their inbox clears this. */
+  emailsStopped: flag('emails_stopped'),
+  /** When we last asked them to confirm, and whether that covers alerts as well as booking emails. */
+  confirmAskedAt: time('confirm_asked_at'),
+  confirmAlerts: flag('confirm_alerts'),
   pausedUntil: time('paused_until'),
   /** Mirrors the Klaviyo "Alert fatigue" segment. */
   isFatigued: flag('is_fatigued'),

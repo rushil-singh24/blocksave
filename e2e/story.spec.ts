@@ -130,3 +130,23 @@ test('a business can type its own service', async ({ page }) => {
   await page.goto('/business/settings')
   await expect(page.locator('[name=customService]')).toHaveValue('Piano tuning')
 })
+
+test('the home page example shows the same prices as the demo', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('at $189. Add a neighbor and both homes pay $146')).toBeVisible()
+})
+
+test('after stopping all emails, ticking the box is not enough to start them again', async ({ page }) => {
+  const problems = watch(page)
+  await page.goto('/sign-in')
+  await page.getByRole('button', { name: 'Try as Dev' }).click()
+  await page.waitForURL('**/home**')
+  await page.goto('/home/preferences')
+  await page.getByRole('button', { name: 'Stop all emails' }).click()
+  await page.locator('[name=wantsAlerts]').check()
+  await page.getByRole('button', { name: 'Turn alerts on' }).click()
+  await expect(page.locator('main')).toContainText('Check your inbox to turn alerts on')
+  await page.getByRole('button', { name: 'Confirm as if from the inbox' }).click()
+  await expect(page.locator('main')).toContainText('Alerts are on.')
+  expect(problems).toEqual([])
+})

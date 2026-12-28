@@ -3,7 +3,7 @@ import { METRICS } from '../messaging/types'
 import { call, pages, type KlaviyoClient } from './client'
 import { EMAIL_NAMES, klaviyoEmail } from './emails'
 import { eventBody } from './gateway'
-import { ALERT_EMAILS, ALERT_FLOW, flowName, LIST_NAME, NATIVE, SEGMENTS } from './names'
+import { ALERT_EMAILS, ALERT_FLOW, flowName, CONFIRM_LIST_NAME, LIST_NAME, NATIVE, SEGMENTS } from './names'
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 type Report = (line: string) => void
@@ -42,12 +42,11 @@ export async function setUpKlaviyo(client: KlaviyoClient, report: Report) {
   }
   report(`Metrics: ${Object.values(METRICS).length} ready, ${missing.length} new`)
 
-  // 2. The list people are subscribed to when they tick a consent box.
-  const lists = (await call(() => client.lists.getLists({ filter: `equals(name,"${LIST_NAME}")` }))).body.data
-  if (lists[0]) report(`List "${LIST_NAME}": already there`)
-  else {
-    await call(() => client.lists.createList({ data: { type: 'list', attributes: { name: LIST_NAME, optInProcess: 'single_opt_in' } } }))
-    report(`List "${LIST_NAME}": created`)
+  // 2. The list people are subscribed to when they tick a consent box, and one that asks people who had unsubscribed to confirm first.
+  for (const [name, optInProcess] of [[LIST_NAME, 'single_opt_in'], [CONFIRM_LIST_NAME, 'double_opt_in']] as const) {
+    const there = (await call(() => client.lists.getLists({ filter: `equals(name,"${name}")` }))).body.data[0]
+    if (!there) await call(() => client.lists.createList({ data: { type: 'list', attributes: { name, optInProcess } } }))
+    report(`List "${name}": ${there ? 'already there' : 'created'}`)
   }
 
   // 3. Templates. Flows keep their own copy, so changes are written to both.

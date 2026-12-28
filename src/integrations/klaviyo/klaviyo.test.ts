@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, it, vi } from 'vitest'
-import { METRICS, NotAllowed, RetryLater, type OutgoingEvent, type Person } from '../messaging/types'
+import { METRICS, NotAllowed, OptedOut, RetryLater, type OutgoingEvent, type Person } from '../messaging/types'
 import { readError, REVISION, type KlaviyoClient } from './client'
 import { EMAIL_NAMES, klaviyoEmail, previewEmail } from './emails'
 import { klaviyoGateway, profileFor, toEngagement, type RawEvent } from './gateway'
@@ -14,8 +14,9 @@ function fakeClient() {
   const bulkSubscribeProfiles = vi.fn(async (...args: unknown[]) => ({ args }))
   const createOrUpdateProfile = vi.fn(async (...args: unknown[]) => ({ args }))
   const bulkUnsubscribeProfiles = vi.fn(async (...args: unknown[]) => ({ args }))
-  const client = { events: { createEvent }, profiles: { bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }, lists: { getLists: async () => ({ body: { data: [{ id: 'L1' }] } }) } }
-  return { client: client as unknown as KlaviyoClient, createEvent, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }
+  const getProfiles = vi.fn(async (): Promise<unknown> => ({ body: { data: [], links: {} } }))
+  const client = { events: { createEvent }, profiles: { getProfiles, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }, lists: { getLists: async ({ filter }: { filter: string }) => ({ body: { data: [{ id: filter.includes('confirm') ? 'L2' : 'L1' }] } }) } }
+  return { client: client as unknown as KlaviyoClient, getProfiles, createEvent, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }
 }
 
 describe('who can be emailed', () => {
@@ -52,6 +53,32 @@ describe('who can be emailed', () => {
   })
 })
 
+describe('someone who unsubscribed', () => {
+  const profile = (marketing: object) => ({ body: { data: [{ id: 'p', attributes: { externalId: 'h1', subscriptions: { email: { marketing } } } }], links: {} } })
+  it('is never subscribed directly', async () => {
+    for (const marketing of [{ consent: 'UNSUBSCRIBED' }, { consent: 'SUBSCRIBED', suppression: [{ reason: 'USER_SUPPRESSED' }] }]) {
+      const f = fakeClient()
+      f.getProfiles.mockResolvedValue(profile(marketing))
+      await expect(klaviyoGateway(f.client, ['dev@allowed.org']).subscribe(person())).rejects.toBeInstanceOf(OptedOut)
+      expect(f.bulkSubscribeProfiles).not.toHaveBeenCalled()
+    }
+  })
+  it('is asked through the double opt-in list, and only if on the allowlist', async () => {
+    const f = fakeClient()
+    await klaviyoGateway(f.client, ['dev@allowed.org']).askToConfirm(person())
+    expect(JSON.stringify(f.bulkSubscribeProfiles.mock.calls)).toContain('"id":"L2"')
+    await expect(klaviyoGateway(f.client, []).askToConfirm(person())).rejects.toBeInstanceOf(NotAllowed)
+    expect(f.bulkSubscribeProfiles).toHaveBeenCalledTimes(1)
+  })
+  it('counts as confirmed only after a real double opt-in', async () => {
+    const f = fakeClient(), at = '2026-12-27T10:00:00Z'
+    const read = async (marketing: object) => { f.getProfiles.mockResolvedValue(profile(marketing)); return klaviyoGateway(f.client, []).readConsent() }
+    expect((await read({ consent: 'SUBSCRIBED', doubleOptin: true, consentTimestamp: at })).confirmed.get('h1')).toEqual(new Date(at))
+    expect((await read({ consent: 'SUBSCRIBED', doubleOptin: false, consentTimestamp: at })).confirmed.size).toBe(0)
+    expect(await read({ consent: 'UNSUBSCRIBED', doubleOptin: true, consentTimestamp: at })).toEqual({ optedOut: new Set(['h1']), confirmed: new Map() })
+  })
+})
+
 describe('what Klaviyo receives', () => {
   it('holds no street address or surname', () => {
     expect(Object.keys(profileFor(person())).sort()).toEqual(['email', 'externalId', 'firstName', 'properties'])
@@ -79,19 +106,26 @@ describe('errors', () => {
 
 describe('reading engagement', () => {
   const raw = (id: string, metric: string, properties = {}, homeownerId = 'h1'): RawEvent => ({ id, metric, homeownerId, properties, occurredAt: new Date() })
-  it('ties Klaviyo’s email events to the last deal that person heard about', () => {
+  const link = (slug: string) => ({ URL: `http://localhost:3000/d/${slug}?via=email&h=abc`, 'Bot Click': false })
+  it('ties a received alert to the block that person was just told about', () => {
     const found = toEngagement([
-      raw('1', METRICS.crewNearby, { deal_id: 'd1' }), raw('2', 'Received Email', { $flow: 'F' }), raw('3', 'Clicked Email'),
-      raw('4', 'Received Email', { $flow: 'other' }), raw('5', 'Active on Site'),
+      raw('1', METRICS.crewNearby, { deal_id: 'd1' }), raw('2', 'Received Email', { $flow: 'F' }),
+      raw('3', 'Received Email', { $flow: 'other' }), raw('4', 'Active on Site'),
     ], 'F')
-    expect(found.map((e) => [e.kind, e.dealId])).toEqual([['received', 'd1'], ['clicked', 'd1']])
+    expect(found.map((e) => [e.kind, e.dealId])).toEqual([['received', 'd1']])
   })
-  it('counts a click in a reminder as a response to that block, and never as another alert', () => {
+  it('credits a click to the block in the link, not to the latest alert', () => {
     const found = toEngagement([
-      raw('1', METRICS.crewNearby, { deal_id: 'd1' }), raw('2', METRICS.crewNearby, { deal_id: 'd2' }),
-      raw('3', METRICS.closingSoon, { deal_id: 'd1', is_simulated: true }), raw('4', 'Received Email', { $flow: 'reminder flow' }), raw('5', 'Clicked Email', { $flow: 'reminder flow' }),
+      raw('1', METRICS.crewNearby, { deal_id: 'd1' }), raw('2', METRICS.crewNearby, { deal_id: 'd2' }), raw('3', 'Clicked Email', link('first-street-1a')),
     ], 'F')
-    expect(found.map((e) => [e.kind, e.dealId, e.channel])).toEqual([['clicked', 'd1', 'email']])
+    expect(found).toMatchObject([{ kind: 'clicked', dealId: null, dealSlug: 'first-street-1a', channel: 'email' }])
+  })
+  it('credits no block for a click on any other link', () => {
+    const found = toEngagement([raw('1', METRICS.crewNearby, { deal_id: 'd1' }), raw('2', 'Clicked Email', { URL: 'https://example.org/unsubscribe' }), raw('3', 'Clicked Email', { URL: 'not a link' })], 'F')
+    expect(found.map((e) => [e.dealId, e.dealSlug])).toEqual([[null, undefined], [null, undefined]])
+  })
+  it('ignores clicks made by email scanners', () => {
+    expect(toEngagement([raw('1', 'Clicked Email', { ...link('first-street-1a'), 'Bot Click': true })], 'F')).toEqual([])
   })
   it('counts the alert itself for simulated people, and keeps our own event ids', () => {
     const found = toEngagement([

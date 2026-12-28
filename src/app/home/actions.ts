@@ -6,6 +6,8 @@ import { requireHomeowner } from '@/server/auth'
 import { db } from '@/server/db'
 import { isRateLimited } from '@/server/rate-limit'
 import { tick } from '@/server/runtime'
+import { canConfirmWithoutInbox } from '@/server/demo/confirm'
+import { confirmEmails } from '@/server/services/consent'
 import { leaveBlock, pauseAlerts, pauseInput, SERVICE_SLUGS, servicesInput, setServices, startAlerts, stopAlerts } from '@/server/services/homeowners'
 
 export async function leaveAction(form: FormData) {
@@ -34,6 +36,12 @@ export async function pauseAction(form: FormData) {
 
 export async function resumeAction() {
   pauseAlerts(db, (await requireHomeowner()).id, null)
+  revalidatePath('/home', 'layout')
+}
+
+export async function confirmAction() {
+  const person = await requireHomeowner()
+  if (canConfirmWithoutInbox(person)) confirmEmails(db, person.id)
   revalidatePath('/home', 'layout')
 }
 

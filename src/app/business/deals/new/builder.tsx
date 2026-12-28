@@ -113,6 +113,7 @@ export function DealBuilder({ job, main, nearby, costs, minutesPerJob, isEstimat
           <StreetMap label="Map of neighborhoods for this block" areas={mapAreas} pins={pins} chosenIds={chosenIds} onSelect={toggle} className="h-72 lg:h-full lg:min-h-80" />
         </div>
         <p className="mt-4 text-lg" aria-live="polite"><strong>{reach ?? 'Nobody'}</strong> will get an alert.{!reach && ' Plan on flyers.'}</p>
+        {reach && <p className="mt-1 text-slate">People who usually respond, and new sign-ups, hear first. The rest hear a day later if there are spots left.</p>}
       </section>
 
       <section className="mt-9 border-t-2 border-asphalt pt-4">

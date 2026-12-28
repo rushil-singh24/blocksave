@@ -10,7 +10,7 @@ In Klaviyo, open **Settings > API keys > Create private API key**. Choose a cust
 | Accounts | Read | The sender address for the emails |
 | Events | Full | Send our events, read engagement back |
 | Flows | Full | Create the seven drafts and check them |
-| Lists | Full | Create the homeowner list and add people to it |
+| Lists | Full | Create the two lists and add people to them |
 | Metrics | Read | Find metric ids |
 | Profiles | Full | Save a homeowner's neighborhood and services |
 | Segments | Full | Create and read the two segments |
@@ -29,12 +29,12 @@ Only addresses on `EMAIL_ALLOWLIST` can be subscribed or sent an event with an e
 pnpm klaviyo:setup
 pnpm db:seed
 ```
-`klaviyo:setup` creates 9 metrics, 1 list, 7 templates, 7 flows and 2 segments. It can be run again at any time: it adds what is missing, updates changed emails and leaves flows that are already on as they are.
+`klaviyo:setup` creates 9 metrics, 2 lists, 7 templates, 7 flows and 2 segments. It can be run again at any time: it adds what is missing, updates changed emails and leaves flows that are already on as they are.
 `db:seed` clears the local database, sends the simulated history to Klaviyo and reads it back. Restart the app afterwards.
 
 | Flow | Starts on | Goes to |
 |---|---|---|
-| Crew Nearby | A matching block opens | Subscribed people who asked for alerts |
+| Crew Nearby | A matching block opens | Subscribed people who asked for alerts. Engaged and new people first, the rest a day later if spots are left |
 | Deal Joined | Someone joins | Subscribed people who ticked the booking box |
 | Price Dropped | A later join lowers the price | The same |
 | Deal Confirmed | The deadline passes with enough homes | The same |
@@ -56,6 +56,8 @@ Setup leaves every flow as a draft, so **no email is sent until you do this**. F
 A flow does not email people for events from before it went live. New accounts can also be held for a compliance review before their first email.
 
 ## Good to know
+- `BlockSave: confirm first` is a double opt-in list. Someone who had unsubscribed goes there, and Klaviyo emails them a link to confirm. The app turns their emails back on only when Klaviyo reports that they did. Do not change the list to single opt-in.
+- With a key, the app reads responses and unsubscribes back every 5 minutes. **Refresh responses** does it at once.
 - Simulated people have no email address in Klaviyo and are marked `is_simulated`, so no flow can email them.
 - Street addresses and surnames are never sent to Klaviyo.
 - Klaviyo keeps activity after a local reset. The app ignores blocks it does not know, and ignores alert fatigue that simulated people built up before the reset. For real people, the segments always count.

@@ -16,6 +16,7 @@ export type Metric = (typeof METRICS)[keyof typeof METRICS]
 export const SUBSCRIBE = 'Subscribe'
 /** The opposite request. For one person, only the newest of the two is ever acted on. */
 export const UNSUBSCRIBE = 'Unsubscribe'
+export const CONFIRM = 'confirm'
 
 export interface Person {
   /** Our homeowner id, which is the Klaviyo external_id. */
@@ -46,6 +47,8 @@ export interface EngagementEvent {
   kind: EngagementKind
   homeownerId: string
   dealId: string | null
+  /** The block in a clicked link, when Klaviyo knows the link but not our id. */
+  dealSlug?: string
   channel: 'email' | 'flyer' | 'link'
   occurredAt: Date
 }
@@ -58,10 +61,12 @@ export interface MessagingGateway {
   readEngagement(since: Date): Promise<EngagementEvent[]>
   /** Members of the two segments that change who is alerted and what the owner sees. */
   readSegments(): Promise<{ fatigued: Set<string>; engaged: Set<string> }>
-  /** Real people who have unsubscribed through an email since they signed up. */
-  readOptedOut(): Promise<Set<string>>
-  /** Call only for someone who has just ticked the consent box. It clears earlier unsubscribes. */
+  /** Real people who have unsubscribed, and when others confirmed through a double opt-in email. */
+  readConsent(): Promise<{ optedOut: Set<string>; confirmed: Map<string, Date> }>
+  /** Call only for someone who has just ticked the consent box. Throws `OptedOut` if they had unsubscribed. */
   subscribe(person: Person): Promise<void>
+  /** Sends one email asking the owner of the inbox to confirm. Nobody is subscribed until they do. */
+  askToConfirm(person: Person): Promise<void>
   unsubscribe(person: Person): Promise<void>
 }
 
@@ -69,6 +74,13 @@ export interface MessagingGateway {
 export class NotAllowed extends Error {
   constructor() {
     super('Address is not on EMAIL_ALLOWLIST')
+  }
+}
+
+/** They unsubscribed, so only their own confirmation can subscribe them again. */
+export class OptedOut extends Error {
+  constructor() {
+    super('This person unsubscribed and has to confirm first')
   }
 }
 

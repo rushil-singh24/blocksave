@@ -34,7 +34,7 @@ async function confirmed(windowEnd = '16:00'): Promise<Deal> {
   const serviceDate = planningDate(db, shop.id)
   const d = await publishDeal(db, estimateProvider, site, shop, { areaId: SHERBROOK, serviceDate, windowStart: '09:00', windowEnd, minHomes: 3, maxHomes: 8, cutoffDate: addDays(serviceDate, -2), customerShare: 0.7 })
   await drainOutbox(db, demoGateway(db))
-  simulateNeighbors(db, site, d.id)
+  await simulateNeighbors(db, demoGateway(db), site, d.id)
   closeDueDeals(db, site, new Date(d.cutoffAt.getTime() + 1))
   return reload(d)
 }

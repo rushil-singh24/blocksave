@@ -1,8 +1,8 @@
 import {
-  isAllowed, METRICS, NotAllowed, type EngagementEvent, type EngagementKind, type MessagingGateway, type OutgoingEvent, type Person,
+  isAllowed, METRICS, NotAllowed, OptedOut, type EngagementEvent, type EngagementKind, type MessagingGateway, type OutgoingEvent, type Person,
 } from '../messaging/types'
 import { call, pages, type KlaviyoClient } from './client'
-import { ALERT_FLOW, LIST_NAME, NATIVE, SEGMENTS } from './names'
+import { ALERT_FLOW, CONFIRM_LIST_NAME, LIST_NAME, NATIVE, SEGMENTS } from './names'
 
 const OURS: Partial<Record<string, EngagementKind>> = {
   [METRICS.dealViewed]: 'viewed', [METRICS.dealJoined]: 'joined', [METRICS.flyerScanned]: 'scanned',
@@ -46,9 +46,15 @@ export interface RawEvent {
   occurredAt: Date
 }
 
+/** The block a link in our emails points to. */
+function slugIn(url: unknown): string | undefined {
+  if (typeof url !== 'string' || !URL.canParse(url)) return undefined
+  return new URL(url).pathname.match(/^\/d\/([^/]+)$/)?.[1]
+}
+
 /** Sorts Klaviyo's event stream into engagement. `events` must be oldest first. */
 export function toEngagement(events: RawEvent[], alertFlowId: string | null): EngagementEvent[] {
-  // Klaviyo's email events do not name our deal, so they belong to the last deal that person heard about.
+  // A received or opened email does not name our deal, so it belongs to the last deal that person heard about. A click names it in its link.
   const lastDeal = new Map<string, string>()
   const result: EngagementEvent[] = []
   for (const e of events) {
@@ -56,18 +62,21 @@ export function toEngagement(events: RawEvent[], alertFlowId: string | null): En
     if (own) lastDeal.set(e.homeownerId, own)
     const dealId = own ?? lastDeal.get(e.homeownerId) ?? null
     const id = typeof e.properties.$event_id === 'string' && own ? e.properties.$event_id : e.id
-    const add = (kind: EngagementKind, channel: EngagementEvent['channel'] = 'email') => result.push({ id, kind, homeownerId: e.homeownerId, dealId, channel, occurredAt: e.occurredAt })
+    const add = (kind: EngagementKind, over: Partial<EngagementEvent> = {}) => result.push({ id, kind, homeownerId: e.homeownerId, dealId, channel: 'email', occurredAt: e.occurredAt, ...over })
 
     const ours = OURS[e.metric]
-    if (ours) add(ours, (e.properties.source as EngagementEvent['channel'] | undefined) ?? 'link')
+    if (ours) add(ours, { channel: (e.properties.source as EngagementEvent['channel'] | undefined) ?? 'link' })
     // A simulated person has no inbox, so for them the alert itself stands in for a received email.
     else if (e.metric === METRICS.crewNearby && e.properties.is_simulated === true) add('received')
     else if (e.metric === NATIVE.received && alertFlowId && e.properties.$flow === alertFlowId) add('received')
     else if (e.metric === NATIVE.opened) add('opened')
-    else if (e.metric === NATIVE.clicked) add('clicked')
+    // Email scanners open every link, and Klaviyo marks them.
+    else if (e.metric === NATIVE.clicked && e.properties['Bot Click'] !== true) add('clicked', { dealId: null, dealSlug: slugIn(e.properties.URL) })
   }
   return result
 }
+
+const hasOptedOut = (marketing?: { consent?: string; suppression?: unknown[] | null } | null) => marketing?.consent === 'UNSUBSCRIBED' || !!marketing?.suppression?.length
 
 export function klaviyoGateway(client: KlaviyoClient, allowlist: readonly string[]): MessagingGateway {
   /** The one gate every address passes before Klaviyo hears about it. */
@@ -89,7 +98,7 @@ export function klaviyoGateway(client: KlaviyoClient, allowlist: readonly string
     return id
   }
   const named = (name: string) => ({ filter: `equals(name,"${name}")` })
-  const listId = () => required(LIST_NAME, () => client.lists.getLists(named(LIST_NAME)))
+  const listId = (name: string) => required(name, () => client.lists.getLists(named(name)))
 
   const members = async (name: string) => {
     const id = await required(name, () => client.segments.getSegments(named(name)))
@@ -98,6 +107,20 @@ export function klaviyoGateway(client: KlaviyoClient, allowlist: readonly string
       for (const p of page.data) if (p.attributes.externalId) people.add(p.attributes.externalId)
     }
     return people
+  }
+
+  /** The list decides what happens: at once, or after a double opt-in email. */
+  const addTo = async (listName: string, person: Person, email: string) => {
+    const list = await listId(listName)
+    // The subscribe call cannot carry our id or neighborhood, so the profile is saved first.
+    await call(() => client.profiles.createOrUpdateProfile({ data: { type: 'profile', attributes: profileFor(person) } }))
+    await call(() => client.profiles.bulkSubscribeProfiles({
+      data: {
+        type: 'profile-subscription-bulk-create-job',
+        attributes: { customSource: 'BlockSave consent box', profiles: { data: [{ type: 'profile', attributes: { email, subscriptions: { email: { marketing: { consent: 'SUBSCRIBED' } } } } }] } },
+        relationships: { list: { data: { type: 'list', id: list } } },
+      },
+    }))
   }
 
   return {
@@ -131,35 +154,33 @@ export function klaviyoGateway(client: KlaviyoClient, allowlist: readonly string
       const [fatigued, engaged] = await Promise.all([members(SEGMENTS.fatigued), members(SEGMENTS.engaged)])
       return { fatigued, engaged }
     },
-    async readOptedOut() {
-      const out = new Set<string>()
+    async readConsent() {
+      const optedOut = new Set<string>(), confirmed = new Map<string, Date>()
       for await (const page of pages((pageCursor) => client.profiles.getProfiles({ additionalFieldsProfile: ['subscriptions'], fieldsProfile: ['external_id'], pageSize: 100, pageCursor }))) {
-        for (const p of page.data) {
-          const marketing = p.attributes.subscriptions?.email?.marketing
-          if (p.attributes.externalId && (marketing?.consent === 'UNSUBSCRIBED' || marketing?.suppression?.length)) out.add(p.attributes.externalId)
+        for (const { attributes: { externalId, subscriptions } } of page.data) {
+          const marketing = subscriptions?.email?.marketing
+          if (!externalId || !marketing) continue
+          if (hasOptedOut(marketing)) optedOut.add(externalId)
+          else if (marketing.consent === 'SUBSCRIBED' && marketing.doubleOptin && marketing.consentTimestamp) confirmed.set(externalId, new Date(marketing.consentTimestamp))
         }
       }
-      return out
+      return { optedOut, confirmed }
     },
     async subscribe(person) {
       guard(person)
       if (!person.email || person.isSimulated) return
-      const { email } = person
-      const list = await listId()
-      // The subscribe call cannot carry our id or neighborhood, so the profile is saved first.
-      await call(() => client.profiles.createOrUpdateProfile({ data: { type: 'profile', attributes: profileFor(person) } }))
-      await call(() => client.profiles.bulkSubscribeProfiles({
-        data: {
-          type: 'profile-subscription-bulk-create-job',
-          attributes: { customSource: 'BlockSave consent box', profiles: { data: [{ type: 'profile', attributes: { email, subscriptions: { email: { marketing: { consent: 'SUBSCRIBED' } } } } }] } },
-          relationships: { list: { data: { type: 'list', id: list } } },
-        },
-      }))
+      const { body } = await call(() => client.profiles.getProfiles({ filter: `equals(email,${JSON.stringify(person.email)})`, additionalFieldsProfile: ['subscriptions'], fieldsProfile: ['external_id'] }))
+      if (body.data.some((p) => hasOptedOut(p.attributes.subscriptions?.email?.marketing))) throw new OptedOut()
+      await addTo(LIST_NAME, person, person.email)
+    },
+    async askToConfirm(person) {
+      guard(person)
+      if (person.email && !person.isSimulated) await addTo(CONFIRM_LIST_NAME, person, person.email)
     },
     async unsubscribe(person) {
       if (!person.email || person.isSimulated) return
       const { email } = person
-      const list = await listId()
+      const list = await listId(LIST_NAME)
       await call(() => client.profiles.bulkUnsubscribeProfiles({
         data: {
           type: 'profile-subscription-bulk-delete-job',

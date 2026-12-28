@@ -2,7 +2,7 @@
 
 **The more neighbors, the more you save.** Get a better price when a crew is already on your street.
 
-BlockSave helps home service businesses fill a day in one neighborhood, and gives every home on that block a lower price. Klaviyo tells the right neighbors, and their responses decide where the crew should go next.
+BlockSave starts from a job a home service business already has. It works out what the crew saves by staying on that street, turns that into a lower price for every home that joins, and uses Klaviyo to tell the neighbors. How they respond decides which street the business should try next.
 
 Built by one person for the Klaviyo Winter 2027 Hackathon.
 
@@ -14,16 +14,17 @@ Built by one person for the Klaviyo Winter 2027 Hackathon.
 
 A gutter cleaner drives 27 minutes to clean one house, then 27 minutes back. The neighbors need the same work, but nobody tells them the crew is coming. The business pays for the drive, and the homeowner pays for it in the price.
 
-Grouping nearby jobs is not a new idea. Two parts are hard for a small business:
+Grouping nearby jobs is not a new idea, and neither is a group discount. Three parts are hard for a small business, and they are what BlockSave is about:
 
-- **What discount is fair?** Too small and nobody joins. Too big and the day loses money.
-- **Which neighborhoods will answer?** Emailing everyone wastes money and annoys people.
+- **Where do you start?** An empty group is hard to fill. A block starts with a customer who has already booked, so the crew is coming anyway.
+- **What discount is fair?** Too small and nobody joins. Too big and the day loses money. The price comes from the crew minutes saved.
+- **Which neighborhoods will answer?** Emailing everyone wastes money and annoys people. Klaviyo responses rank the neighborhoods, and decide who hears first.
 
 ## Solution Overview
 
 1. **Plan.** Maria runs a gutter company. She already has a customer on Sherbrook Street, booked by phone. She puts the job on her calendar.
 2. **Open a block.** She opens a block around that job, picks which nearby neighborhoods hear about it, and checks the suggested prices.
-3. **Tell the neighbors.** Klaviyo emails homeowners there who asked for alerts. A flyer with a QR code reaches homes that have not signed up yet.
+3. **Tell the neighbors.** Klaviyo emails homeowners there who asked for alerts. People who usually respond, and new sign-ups, get a first look. The rest hear a day later, only if spots are left. A flyer with a QR code reaches homes that have not signed up yet.
 4. **Join.** Each neighbor sees the price now and the price if more homes join. When the price drops, it drops for everyone, including Maria's first customer.
 5. **Learn.** Clicks, views and joins come back from Klaviyo and change which neighborhoods rank highest for her next day.
 
@@ -70,6 +71,7 @@ flowchart LR
 - **Every event has a fixed id,** so sending it twice does not create a duplicate.
 - **Prices are locked when a block opens.** Nobody's price changes because a setting did.
 - **The app decides when a reminder is due.** Each block has its own deadline, and someone may join in the meantime, so each reminder is checked again just before it is sent.
+- **Nobody can sign someone else back up.** After a person stops our emails, ticking the box is not enough. Klaviyo asks them to confirm from their own inbox first, and until then the app holds back every email.
 - **Private by default.** Street addresses never go to Klaviyo. A business sees an address only after that home joins. Counts under 5 show as "fewer than 5".
 
 More decisions and the reasons for them are in [docs/decisions.md](docs/decisions.md).
@@ -78,12 +80,12 @@ More decisions and the reasons for them are in [docs/decisions.md](docs/decision
 
 | API | What we use it for |
 |---|---|
-| **Events** | Sends 9 custom events, such as `Crew Nearby`, `Deal Joined` and `Price Dropped`. Reads responses back to update the ranking. |
-| **Profiles** | Saves neighborhood and services wanted. Subscribes people only right after they tick the consent box, and reads who has unsubscribed. |
+| **Events** | Sends 9 custom events, such as `Crew Nearby`, `Deal Joined` and `Price Dropped`. Reads responses back every few minutes to update the ranking. A click counts for the block in the link, and clicks by email scanners are ignored. |
+| **Profiles** | Saves neighborhood and services wanted. Subscribes people only right after they tick the consent box, and reads who has unsubscribed or confirmed. |
 | **Flows** | Seven flows, each started by one of our events. |
 | **Templates** | Seven emails that show live prices and how many homes are booked. |
-| **Segments** | `Alert fatigue` finds people who ignored several alerts, so we stop alerting them. `Engaged neighbors` finds people who respond. |
-| **Lists, Metrics, Accounts** | The homeowner list, looking up metrics, and the sender address. |
+| **Segments** | `Alert fatigue` finds people who ignored several alerts, so we stop alerting them. `Engaged neighbors` finds people who respond, and they hear about new blocks a day before the rest. |
+| **Lists, Metrics, Accounts** | The homeowner list, a double opt-in list for people who had unsubscribed, looking up metrics, and the sender address. |
 
 One command, `pnpm klaviyo:setup`, creates everything in a new account and is safe to run again.
 
@@ -143,13 +145,15 @@ More than 200 tests cover prices, ranking, privacy and booking. The ones we care
 - 20 separate processes try to take the last spot at the same moment. One gets it, and 19 are told the block is full.
 - Klaviyo is unreachable. Joining still works, and each event goes out once when it is back.
 - The same event sent twice counts once.
+- Someone who opted out cannot be signed up again by a stranger who knows their address.
 - An address that is not on the allowed list is never emailed.
 - An automated accessibility scan (axe) of every screen finds no failures, and the main steps work with only a keyboard.
 - One business cannot see another's customers, even by comparing totals.
 
 ### Known limits
 
-- Email addresses are not verified at signup yet.
+- A new email address is not verified at signup. Someone who has opted out must confirm from their inbox, but a first-time address does not have to.
+- Real emails go only to addresses on an allowed list. That is on purpose for the hackathon, so testing can never email a stranger. A real launch would remove it after adding verification.
 - A home that joined but was not served does not get a message about it.
 - Drive times are labeled estimates unless you add an OpenRouteService key.
 - All dates use Eastern time.

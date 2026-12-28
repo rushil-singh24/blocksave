@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, inArray } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -12,7 +12,7 @@ import { hideSmall, reachText } from '@/domain/reach'
 import { requireBusiness } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { site } from '@/server/runtime'
-import { activeJoins, areasOf, dealUrl, membersOf, pricesFor } from '@/server/services/deals'
+import { activeJoins, alertsFor, areasOf, dealUrl, membersOf, pricesFor } from '@/server/services/deals'
 import { advanceAction, remindAction, simulateAction } from '../../actions'
 import { BlockMap, CopyLink, KeepFresh } from './live'
 
@@ -30,8 +30,9 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
   const customer = joins.find((j) => j.channel === 'customer')
   const joined = membersOf(joins).length
   // Counted for each neighborhood, because a total could reveal a small one.
-  const alerts = db.select({ areaId: schema.homeowner.areaId, n: count() }).from(schema.dealAlert).innerJoin(schema.homeowner, eq(schema.homeowner.id, schema.dealAlert.homeownerId))
-    .where(eq(schema.dealAlert.dealId, deal.id)).groupBy(schema.homeowner.areaId).all()
+  const { homeownerIds, isMoreComing } = alertsFor(db, deal.id)
+  const alerts = db.select({ areaId: schema.homeowner.areaId, n: count() }).from(schema.homeowner)
+    .where(inArray(schema.homeowner.id, homeownerIds)).groupBy(schema.homeowner.areaId).all()
   const reach = reachText(areas.map((a) => ({ label: a.label, people: hideSmall(alerts.find((x) => x.areaId === a.id)?.n ?? 0) })))
   const url = dealUrl(site, deal)
 
@@ -41,7 +42,8 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
       <BlockNav dealId={deal.id} current="" />
       <DealStateLabel state={deal.state} />
       <h1 className="mt-2 text-2xl sm:text-3xl">{place.label}</h1>
-      <p className="mt-2 text-slate">{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}. {reach ?? 'Nobody'} alerted.</p>
+      <p className="mt-2 text-slate">{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}. {reach ?? 'Nobody'} alerted{isMoreComing ? ' so far' : ''}.</p>
+      {deal.state === 'open' && isMoreComing && <p className="mt-1 text-slate">People who usually respond, and new sign-ups, heard first. The rest hear a day later if there are spots left.</p>}
       {areas.length > 1 && <p className="mt-1 text-slate">Also offered in {areas.slice(1).map((a) => a.label).join('; ')}.</p>}
       <div className="mt-8"><StreetStrip prices={pricesFor(db, deal.id)} homesJoined={joins.length} peakHomes={deal.peakHomes} /></div>
 

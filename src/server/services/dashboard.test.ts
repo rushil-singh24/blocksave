@@ -59,7 +59,7 @@ describe('sample companies', () => {
     const rank = async () => (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!.rank
     expect(await rank()).toBe(3)
     const d = await openBlock({ jobId: 'demo-job' })
-    simulateNeighbors(db, site, d.id)
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     await drainOutbox(db, demoGateway(db))
     await syncEngagement(db, demoGateway(db), estimateProvider)
     expect(await rank()).toBe(2)
@@ -83,7 +83,7 @@ describe('own results', () => {
   })
   it('list only homes this business served', async () => {
     const d = await openBlock({ jobId: 'demo-job' })
-    simulateNeighbors(db, site, d.id)
+    await simulateNeighbors(db, demoGateway(db), site, d.id)
     closeDueDeals(db, site, new Date(d.cutoffAt.getTime() + 1))
     const before = ownResults(db, shop.id)
     expect(before.customers.some((c) => c.dealId === d.id)).toBe(false)
@@ -111,7 +111,8 @@ describe('own results', () => {
 describe('a block over several neighborhoods', () => {
   it('counts each home, alert, scan and flyer where it happened, and no outside customer as a join', async () => {
     const d = await openBlock({ jobId: 'demo-job', extraAreaIds: [SOLWAY, ROSEGARDEN] })
-    await drainOutbox(db, demoGateway(db))
+    // A day later, everyone has heard.
+    await drainOutbox(db, demoGateway(db), () => new Date(Date.now() + 24 * 3_600_000))
     const before = channelsByArea(db, shop.id)
     const row = (rows: typeof before, id: string) => rows.find((a) => a.areaId === id)!
     // Rosegarden Road has 2 people, so its count is hidden and enters no other total.

@@ -100,7 +100,7 @@ describe('the demo story', () => {
     const booked = ownJob(db, shop.id, 'demo-job')!
     const d = await publishDeal(db, estimateProvider, site, shop, { areaId: SHERBROOK, jobId: booked.id, extraAreaIds, serviceDate: booked.serviceDate, windowStart: '09:00', windowEnd: '16:00', minHomes: 2, maxHomes: 8, cutoffDate: addDays(booked.serviceDate, -2), customerShare: 0.7 })
     expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'link').ok).toBe(true)
-    expect(simulateNeighbors(db, site, d.id)).toEqual({ joined: 4, looked: 4 })
+    expect(await simulateNeighbors(db, demoGateway(db), site, d.id)).toEqual({ joined: 4, looked: 4 })
     await drainOutbox(db, demoGateway(db))
     await syncEngagement(db, demoGateway(db), estimateProvider)
     expect(await rank()).toBe(2)

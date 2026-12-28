@@ -37,6 +37,8 @@ export const DRIVING = {
 
 export const ALERT_FATIGUE = { received: 3, days: 60 } as const
 export const ENGAGED_DAYS = 90
+/** How long the rest of the neighborhood waits after the people who usually respond, and the notice they must still have. */
+export const FIRST_LOOK = { waitHours: 24, noticeHours: 24 } as const
 /** One reminder about a day before a block closes, but not to someone who only just looked, and not when it is too late to act on. */
 export const REMINDER = { hoursBefore: 24, hoursAfterLooking: 6, stopHoursBefore: 2 } as const
 export const PAPER = { flyersPerHome: 0.5, step: 25 } as const

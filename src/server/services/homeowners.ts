@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, gt, inArray, isNull } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { SERVICE_KEYS, type Service } from '@/domain/services'
 import { METRICS, SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { account, area, business, consent, deal, dealJoin, flyerBatch, homeowner, homeownerService, outbox, user } from '../db/schema'
 import { activeJoins, currentPrice, membersOf, pricesFor, type Deal } from './deals'
+import { askToConfirm, stopEmails } from './consent'
 import { ALERT_CONSENT, cancelJoin, newJoiner } from './joins'
 import { readJoinToken, readLinkToken } from './links'
 import { enqueue, type Tx } from './outbox'
@@ -58,17 +59,23 @@ export function createHomeowner(db: Db, home: NewHome, login: { passwordHash: st
 
 /** Every choice is kept, and Klaviyo is told through the outbox so an outage cannot lose it. */
 function recordChoice(tx: Tx, homeownerId: string, granted: boolean, source: string, now: Date) {
-  tx.update(homeowner).set({ alertsOn: granted, pausedUntil: null }).where(eq(homeowner.id, homeownerId)).run()
-  const { id } = tx.insert(consent).values({ homeownerId, granted, textVersion: granted ? ALERT_CONSENT.version : 'stop-button', source, createdAt: now }).returning({ id: consent.id }).get()
+  if (granted) {
+    tx.update(homeowner).set({ alertsOn: true, pausedUntil: null }).where(eq(homeowner.id, homeownerId)).run()
+    tx.insert(consent).values({ homeownerId, granted, textVersion: ALERT_CONSENT.version, source, createdAt: now }).run()
+  } else stopEmails(tx, [homeownerId], 'stop-button', source, now)
+  const { id } = tx.select({ id: consent.id }).from(consent).where(eq(consent.homeownerId, homeownerId)).orderBy(desc(sql`rowid`)).get()!
   enqueue(tx, [{ id: `${granted ? 'subscribe' : 'unsubscribe'}:${id}`, metric: granted ? SUBSCRIBE : UNSUBSCRIBE, homeownerId, properties: {} }], now)
 }
 
 const isOn = (tx: Tx, homeownerId: string) => tx.select({ on: homeowner.alertsOn }).from(homeowner).where(eq(homeowner.id, homeownerId)).get()?.on
 
-/** Call only for someone who has just ticked the consent box. */
+/** Call only for someone who has just ticked the consent box. After a stop, being signed in is not enough: nobody proved they own the inbox. */
 export function startAlerts(db: Db, homeownerId: string, now = new Date()) {
   db.transaction((tx) => {
-    if (isOn(tx, homeownerId) === false) recordChoice(tx, homeownerId, true, 'preferences', now)
+    const person = tx.select().from(homeowner).where(eq(homeowner.id, homeownerId)).get()
+    if (!person || person.alertsOn) return
+    if (person.emailsStopped) askToConfirm(tx, homeownerId, { alerts: true }, now)
+    else recordChoice(tx, homeownerId, true, 'preferences', now)
   }, { behavior: 'immediate' })
 }
 
@@ -100,11 +107,11 @@ export function setServices(db: Db, homeownerId: string, services: Service[]) {
   }, { behavior: 'immediate' })
 }
 
-export type AlertStatus = 'on' | 'paused' | 'resting' | 'off'
+export type AlertStatus = 'on' | 'paused' | 'resting' | 'confirming' | 'off'
 
 /** `resting` is alert fatigue: matching skips this person until they show interest again. */
 export function alertStatus(person: Homeowner, now = new Date()): AlertStatus {
-  if (!person.alertsOn) return 'off'
+  if (!person.alertsOn) return person.confirmAskedAt && person.confirmAlerts ? 'confirming' : 'off'
   if (person.pausedUntil && person.pausedUntil > now) return 'paused'
   return person.isFatigued ? 'resting' : 'on'
 }

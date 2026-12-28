@@ -88,7 +88,7 @@ async function ownDeal(form: FormData) {
 export async function simulateAction(form: FormData) {
   const deal = await ownDeal(form)
   if (!deal?.isSimulated) return
-  simulateNeighbors(db, site, deal.id)
+  await simulateNeighbors(db, gateway, site, deal.id)
   await tick()
   revalidatePath(`/business/deals/${deal.id}`)
 }

@@ -1,8 +1,10 @@
 import { and, asc, eq, inArray, lte, notInArray, or, sql } from 'drizzle-orm'
-import { METRICS, NotAllowed, RetryLater, SUBSCRIBE, UNSUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
+import { CONFIRM, METRICS, NotAllowed, OptedOut, RetryLater, SUBSCRIBE, UNSUBSCRIBE, type MessagingGateway, type Metric, type Person } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, homeowner, homeownerService, outbox } from '../db/schema'
+import { askToConfirm, stopEmails } from './consent'
 import { remindable } from './matching'
+import type { Tx } from './queue'
 
 const LEASE_MS = 60_000
 /** With 30-minute waits, this covers an outage of most of a day. */
@@ -11,20 +13,7 @@ const BATCH = 25
 /** Subscribing clears earlier unsubscribes, so an old request is dropped instead of retried. */
 const SUBSCRIBE_WITHIN_MS = 60 * 60_000
 
-export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
-
-export interface NewEvent {
-  /** Built from what happened, never random, so writing it twice is harmless. */
-  id: string
-  metric: Metric | typeof SUBSCRIBE | typeof UNSUBSCRIBE
-  homeownerId: string
-  dealId?: string
-  properties: Record<string, unknown>
-}
-
-export function enqueue(tx: Tx | Db, events: NewEvent[], now = new Date()) {
-  if (events.length) tx.insert(outbox).values(events.map((e) => ({ ...e, occurredAt: now, nextAttemptAt: now }))).onConflictDoNothing().run()
-}
+export { enqueue, type NewEvent, type Tx } from './queue'
 
 export const backoffMs = (attempt: number) => Math.min(30 * 60_000, 2_000 * 2 ** (attempt - 1))
 
@@ -56,9 +45,9 @@ const isTheirTurn = (now: Date) => {
 /** Waiting, or left behind by a process that died while sending. */
 const isReady = (now: Date) => or(eq(outbox.status, 'pending'), and(eq(outbox.status, 'sending'), lte(outbox.nextAttemptAt, now)))
 
-/** An outage can hold a reminder back until its reader has joined or the block has closed. Such a reminder is dropped. */
-function dropOldReminders(tx: Tx, now: Date) {
-  const ready = tx.select({ id: outbox.id, dealId: outbox.dealId, homeownerId: outbox.homeownerId }).from(outbox).where(and(eq(outbox.metric, METRICS.closingSoon), isReady(now))).all()
+/** Alerts and reminders can wait, for a first look or an outage. Those whose reader has joined, or whose block has filled or closed, are dropped. */
+function dropOldAlerts(tx: Tx, now: Date) {
+  const ready = tx.select({ id: outbox.id, dealId: outbox.dealId, homeownerId: outbox.homeownerId }).from(outbox).where(and(inArray(outbox.metric, [METRICS.crewNearby, METRICS.closingSoon]), isReady(now), lte(outbox.nextAttemptAt, now))).all()
   const allowed = new Map([...new Set(ready.map((r) => r.dealId!))].map((id) => [id, new Set(remindable(tx, id, now).map((p) => p.id))]))
   const old = ready.filter((r) => !allowed.get(r.dealId!)!.has(r.homeownerId)).map((r) => r.id)
   if (old.length) tx.delete(outbox).where(inArray(outbox.id, old)).run()
@@ -72,7 +61,7 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () =>
     const batch = db.transaction((tx) => {
       // Only the latest choice counts. The consent table keeps the full history.
       tx.delete(outbox).where(and(inArray(outbox.metric, CHOICES), isReady(now()), isReplaced)).run()
-      dropOldReminders(tx, now())
+      dropOldAlerts(tx, now())
       const due = tx.select({ event: outbox, person: homeowner }).from(outbox).innerJoin(homeowner, eq(outbox.homeownerId, homeowner.id))
         .where(and(inArray(outbox.status, ['pending', 'sending']), lte(outbox.nextAttemptAt, now()), isTheirTurn(now()))).orderBy(asc(outbox.occurredAt)).limit(BATCH).all()
       if (due.length) {
@@ -88,7 +77,8 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () =>
       try {
         const recipient = personFor(db, person)
         if (event.metric === UNSUBSCRIBE) await gateway.unsubscribe(recipient)
-        else if (event.metric !== SUBSCRIBE) await gateway.send({ id: event.id, metric: event.metric as Metric, person: recipient, dealId: event.dealId, properties: event.properties, occurredAt: event.occurredAt })
+        else if (event.metric === CONFIRM) await gateway.askToConfirm(recipient)
+        else if (event.metric !== SUBSCRIBE) await gateway.send({ id: event.id, metric: event.metric as Metric, person: recipient, dealId: event.dealId, properties: person.emailsStopped ? { ...event.properties, email_ok: false } : event.properties, occurredAt: event.occurredAt })
         else if (now().getTime() - event.occurredAt.getTime() > SUBSCRIBE_WITHIN_MS) throw new Error('Too late to act on this consent. Ask the person again.')
         else await gateway.subscribe(recipient)
         save({ status: 'sent', attempts, sentAt: now(), lastError: null })
@@ -100,6 +90,14 @@ export async function drainOutbox(db: Db, gateway: MessagingGateway, now = () =>
           // Someone asked us to stop, so this is tried until it works, whatever went wrong.
           save({ status: 'pending', attempts, lastError, nextAttemptAt: retryAt(error instanceof RetryLater ? error.afterMs : 0) })
           result.retrying++
+        } else if (error instanceof OptedOut) {
+          // They unsubscribed in Klaviyo and we had not read that yet, so this sign-up needs their confirmation.
+          db.transaction((tx) => {
+            stopEmails(tx, [person.id], 'unsubscribe-link', 'klaviyo', now())
+            askToConfirm(tx, person.id, { alerts: person.alertsOn }, now())
+            tx.update(outbox).set({ status: 'failed', attempts, lastError }).where(eq(outbox.id, event.id)).run()
+          }, { behavior: 'immediate' })
+          result.failed++
         } else if (error instanceof NotAllowed) {
           save({ status: 'blocked', attempts, lastError })
           result.blocked++

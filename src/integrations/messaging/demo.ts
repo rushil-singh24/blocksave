@@ -42,8 +42,9 @@ export function demoGateway(db: Db): MessagingGateway {
       }
       return { fatigued: new Set([...received].filter(([id, n]) => n >= ALERT_FATIGUE.received && !active.has(id)).map(([id]) => id)), engaged }
     },
-    readOptedOut: async () => new Set(),
+    readConsent: async () => ({ optedOut: new Set(), confirmed: new Map() }),
     subscribe: async () => {},
+    askToConfirm: async () => {},
     unsubscribe: async () => {},
   }
 }

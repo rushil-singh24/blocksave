@@ -1,10 +1,10 @@
-import { and, desc, eq, notLike } from 'drizzle-orm'
+import { and, desc, eq, gt, notLike } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { SiteHeader } from '@/components/site-header'
 import { TIME_ZONE } from '@/domain/config'
 import { previewEmail } from '@/integrations/klaviyo/emails'
-import { SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
+import { CONFIRM, SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
 import { currentUser } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
@@ -12,7 +12,7 @@ import { env } from '@/server/env'
 const STATUS = { pending: 'Waiting to send', sending: 'Sending', sent: 'Sent', failed: 'Failed', blocked: 'Blocked: address not approved' } as const
 
 /** Requests to Klaviyo about consent, which are not about any one block. */
-const CHOICE: Partial<Record<string, string>> = { [SUBSCRIBE]: 'Agreed to emails', [UNSUBSCRIBE]: 'Stopped all emails' }
+const CHOICE: Partial<Record<string, string>> = { [SUBSCRIBE]: 'Agreed to emails', [UNSUBSCRIBE]: 'Stopped all emails', [CONFIRM]: 'Asked to confirm from their inbox' }
 
 export const metadata: Metadata = { title: 'Simulated messages' }
 
@@ -22,10 +22,11 @@ export default async function OutboxPage() {
   const user = await currentUser()
   const isDev = user?.role === 'homeowner'
   const isLive = env.mode === 'live'
+  const now = new Date()
   const rows = db.select({ event: schema.outbox, person: { name: schema.homeowner.name, userId: schema.homeowner.userId } }).from(schema.outbox)
     .innerJoin(schema.homeowner, eq(schema.homeowner.id, schema.outbox.homeownerId))
     .where(and(notLike(schema.outbox.id, 'seed:%'), eq(schema.homeowner.isSimulated, true), isDev ? eq(schema.homeowner.userId, user.id) : undefined))
-    .orderBy(desc(schema.outbox.occurredAt)).limit(100).all()
+    .orderBy(gt(schema.outbox.occurredAt, now), desc(schema.outbox.occurredAt)).limit(100).all()
 
   return (
     <>
@@ -43,7 +44,7 @@ export default async function OutboxPage() {
                 <span>To {person.name}{person.userId && !isDev ? ' (demo homeowner)' : ''}. {CHOICE[event.metric] ?? String(event.properties.area_label)}
                   {link && <><br /><a href={link} className="font-semibold text-sign underline underline-offset-4">Open the link from this message</a></>}
                   {previewEmail(event.metric, event.properties) && <><br /><a href={`/outbox/${encodeURIComponent(event.id)}`} className="font-semibold text-sign underline underline-offset-4">See the email</a></>}</span>
-                <span className="text-sm text-slate">{event.status === 'sent' ? (isLive ? 'In Klaviyo' : 'Simulated send') : STATUS[event.status]}, {event.occurredAt.toLocaleTimeString('en-US', { timeZone: TIME_ZONE, timeStyle: 'short' })}</span>
+                <span className="text-sm text-slate">{event.occurredAt > now ? 'Goes out a day later, if spots are left' : <>{event.status === 'sent' ? (isLive ? 'In Klaviyo' : 'Simulated send') : STATUS[event.status]}, {event.occurredAt.toLocaleTimeString('en-US', { timeZone: TIME_ZONE, timeStyle: 'short' })}</>}</span>
               </li>
             )
           })}

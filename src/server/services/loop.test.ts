@@ -195,7 +195,7 @@ describe('the loop', () => {
     const d = await publish()
     await drainOutbox(db, gateway)
     // The exact demo path: the "Simulate neighbors" button, then Dev from his email.
-    expect(simulateNeighbors(db, site, d.id)).toEqual({ joined: 4, looked: 4 })
+    expect(await simulateNeighbors(db, demoGateway(db), site, d.id)).toEqual({ joined: 4, looked: 4 })
     recordVisit(db, { dealId: d.id, channel: 'email', visitorId: 'dev', homeownerId: 'demo-homeowner-dev' })
     expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'email').ok).toBe(true)
     await drainOutbox(db, gateway)

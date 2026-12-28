@@ -5,18 +5,13 @@ import { milesBetween } from '@/domain/geo'
 import { METRICS, SUBSCRIBE } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { area, business, consent, deal, dealJoin, homeowner, homeownerService } from '../db/schema'
+import { askToConfirm } from './consent'
+import { ALERT_CONSENT, UPDATES_CONSENT } from './consent-text'
 import { activeJoins, areasOf, currentPrice, dealFacts, dealUrl, membersOf, pricesFor, streetFor, type Site } from './deals'
 import { enqueue, type NewEvent } from './outbox'
 import { homeAddress, normalizeAddress, type Place } from './places'
 
-export const ALERT_CONSENT = {
-  version: '2026-12-27',
-  text: 'Email me when a crew is coming to my neighborhood. BlockSave will send alerts about local deals, a reminder before one closes, and updates on blocks I join. I can stop at any time.',
-} as const
-export const UPDATES_CONSENT = {
-  version: 'updates-2026-12-27',
-  text: 'Email me about this booking: price drops, confirmation, arrival time and a follow-up when the work is done. I can stop at any time.',
-} as const
+export { ALERT_CONSENT, UPDATES_CONSENT }
 
 export type Channel = 'email' | 'flyer' | 'link'
 
@@ -31,7 +26,7 @@ export const newJoiner = z.object({
 export type Joiner = { homeownerId: string } | (z.output<typeof newJoiner> & { place: Place })
 
 export type JoinResult =
-  | { ok: true; joinId: string; homeownerId: string; priceCents: number; homesJoined: number; willEmail: boolean }
+  | { ok: true; joinId: string; homeownerId: string; priceCents: number; homesJoined: number; willEmail: boolean; mustConfirm: boolean }
   | { ok: false; reason: 'full' | 'duplicate' | 'closed' | 'too_far' }
 
 /**
@@ -64,13 +59,20 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
       if (joins.some((j) => j.homeownerId === person!.id)) return { ok: false, reason: 'duplicate' }
       if (joiner.wantsAlerts) {
         const { service } = tx.select({ service: business.service }).from(business).where(eq(business.id, d.businessId)).get()!
-        tx.update(homeowner).set({ alertsOn: true }).where(eq(homeowner.id, person.id)).run()
         tx.insert(homeownerService).values({ homeownerId: person.id, service }).onConflictDoNothing().run()
-        tx.insert(consent).values({ homeownerId: person.id, granted: true, textVersion: ALERT_CONSENT.version, source: `join:${channel}`, createdAt: now }).run()
       }
-      if (joiner.wantsUpdates) tx.insert(consent).values({ homeownerId: person.id, granted: true, textVersion: UPDATES_CONSENT.version, source: `join:${channel}`, createdAt: now }).run()
-      // Both boxes start empty, so reaching this line means the person has just ticked one.
-      if (joiner.wantsAlerts || joiner.wantsUpdates) enqueue(tx, [{ id: `subscribe:${dealId}:${person.id}:${now.getTime()}`, metric: SUBSCRIBE, homeownerId: person.id, dealId, properties: {} }], now)
+      if (person.emailsStopped) {
+        // Whoever is filling in this form may not own the inbox.
+        if (joiner.wantsAlerts || joiner.wantsUpdates) askToConfirm(tx, person.id, { alerts: joiner.wantsAlerts }, now)
+      } else {
+        if (joiner.wantsAlerts) {
+          tx.update(homeowner).set({ alertsOn: true }).where(eq(homeowner.id, person.id)).run()
+          tx.insert(consent).values({ homeownerId: person.id, granted: true, textVersion: ALERT_CONSENT.version, source: `join:${channel}`, createdAt: now }).run()
+        }
+        if (joiner.wantsUpdates) tx.insert(consent).values({ homeownerId: person.id, granted: true, textVersion: UPDATES_CONSENT.version, source: `join:${channel}`, createdAt: now }).run()
+        // Both boxes start empty, so reaching this line means the person has just ticked one.
+        if (joiner.wantsAlerts || joiner.wantsUpdates) enqueue(tx, [{ id: `subscribe:${dealId}:${person.id}:${now.getTime()}`, metric: SUBSCRIBE, homeownerId: person.id, dealId, properties: {} }], now)
+      }
     }
     const homeownerId = person!.id
 
@@ -100,7 +102,7 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
       }
     }
     enqueue(tx, events, now)
-    return { ok: true, joinId: joined.id, homeownerId, priceCents, homesJoined, willEmail: joined.wantsUpdates }
+    return { ok: true, joinId: joined.id, homeownerId, priceCents, homesJoined, willEmail: joined.wantsUpdates && !person!.emailsStopped, mustConfirm: joined.wantsUpdates && person!.emailsStopped }
   }, { behavior: 'immediate' })
 }
 

@@ -44,7 +44,8 @@ it('creates everything once, with every flow as a draft', async () => {
   const run = async () => { const done = setUpKlaviyo(client, () => {}); await vi.runAllTimersAsync(); await done }
   await run()
   const counts = () => Object.values(store).map((items) => items.length)
-  expect(counts()).toEqual([9 + 3, 1, 7, 7, 2])
+  expect(counts()).toEqual([9 + 3, 2, 7, 7, 2])
+  expect(store.lists.map((l) => l.attributes.optInProcess)).toEqual(['single_opt_in', 'double_opt_in'])
   for (const flow of store.flows) {
     const definition = flow.attributes.definition as { triggers: { triggerFilter: unknown }[]; profileFilter: unknown; actions: { data: { status: string; message: { name: string } } }[] }
     const [action] = definition.actions

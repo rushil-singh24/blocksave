@@ -17,7 +17,7 @@ export function ExampleBlock({ prices }: { prices: PriceLevel[] }) {
       <StreetStrip prices={prices} homesJoined={homes} />
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <div className="max-w-[52ch]">
-          <h2 id="example" className="text-xl">Example: gutter cleaning, 50 minutes of driving</h2>
+          <h2 id="example" className="text-xl">Example: gutter cleaning, 55 minutes of driving</h2>
           <p aria-live="polite" className="mt-1 text-slate">
             {homes === 1
               ? `The crew has one job on this street, at ${money(level.priceCents)}. Add a neighbor and both homes pay ${money(next!.priceCents)}.`

@@ -14,6 +14,7 @@ import {
 import { planningDate, type Business } from './insights'
 import { ALERT_CONSENT, joinDeal } from './joins'
 import { joinToken, linkToken } from './links'
+import { confirmEmails } from './consent'
 import { eligibleHomeowners } from './matching'
 import { drainOutbox } from './outbox'
 import { locate } from './places'
@@ -148,7 +149,7 @@ describe('email preferences', () => {
     pauseAlerts(db, DEV, null)
     expect([alertStatus(person()), history(DEV)]).toEqual(['on', before])
   })
-  it('records each stop and start once, and starting again ends a pause', () => {
+  it('records each stop once, and starts again only when the inbox confirms', () => {
     pauseAlerts(db, DEV, 90)
     stopAlerts(db, DEV)
     stopAlerts(db, DEV)
@@ -157,8 +158,10 @@ describe('email preferences', () => {
     expect(person().pausedUntil).toBeNull()
     startAlerts(db, DEV)
     startAlerts(db, DEV)
+    expect(alertStatus(person())).toBe('confirming')
+    confirmEmails(db, DEV)
     expect(alertStatus(person())).toBe('on')
-    expect(history(DEV).slice(1)).toEqual([{ granted: false, textVersion: 'stop-button', source: 'preferences' }, { granted: true, textVersion: ALERT_CONSENT.version, source: 'preferences' }])
+    expect(history(DEV).slice(1)).toEqual([{ granted: false, textVersion: 'stop-button', source: 'preferences' }, { granted: true, textVersion: ALERT_CONSENT.version, source: 'confirm-email' }])
   })
   it('drops an alert that was still waiting when the person said stop', async () => {
     const d = await publish()
@@ -178,7 +181,7 @@ describe('telling Klaviyo about choices', () => {
     calls = []
     failure = null
     const record = async (name: string) => { calls.push(name); if (failure) throw failure }
-    gateway = { ...demoGateway(db), subscribe: () => record('subscribe'), unsubscribe: () => record('unsubscribe'), send: (e) => record(e.metric) }
+    gateway = { ...demoGateway(db), subscribe: () => record('subscribe'), unsubscribe: () => record('unsubscribe'), askToConfirm: () => record('confirm'), send: (e) => record(e.metric) }
   })
 
   it('retries a stop after any kind of error, for as long as it takes', async () => {
@@ -205,25 +208,25 @@ describe('telling Klaviyo about choices', () => {
     expect(choices(pat.id).map((c) => [c.metric, c.status])).toEqual([[UNSUBSCRIBE, 'sent']])
   })
 
-  it('never lets an older stop undo newer consent', async () => {
+  it('passes on a stop before asking the person to confirm, even after an outage', async () => {
     stopAlerts(db, DEV)
     failure = new RetryLater('503')
     await drainOutbox(db, gateway)
     startAlerts(db, DEV)
     failure = null
     await drainOutbox(db, gateway, at(31 * MINUTE))
-    expect(calls).toEqual(['unsubscribe', 'subscribe'])
-    expect(choices(DEV).map((c) => c.metric)).toEqual([SUBSCRIBE])
+    expect(calls).toEqual(['unsubscribe', 'unsubscribe', 'confirm'])
+    expect(choices(DEV).map((c) => [c.metric, c.status])).toEqual([[UNSUBSCRIBE, 'sent']])
   })
 
-  it('acts only on the last of several choices made in the same instant', async () => {
+  it('sends one stop and one question when choices come in the same instant', async () => {
     const now = new Date()
     stopAlerts(db, DEV, now)
     startAlerts(db, DEV, now)
     stopAlerts(db, DEV, now)
     await drainOutbox(db, gateway)
-    expect(calls).toEqual(['unsubscribe'])
-    expect(history(DEV)).toHaveLength(4)
+    expect(calls).toEqual(['unsubscribe', 'confirm'])
+    expect(history(DEV)).toHaveLength(2)
   })
 
   it('goes by the order of choices, not the clock', async () => {
