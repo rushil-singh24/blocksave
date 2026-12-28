@@ -72,16 +72,16 @@ const EMAILS: Record<string, Email> = {
   },
   [METRICS.priceDropped]: {
     subject: (s) => `Your price dropped to $${s.text('new_price')}`,
-    preview: (s) => `${s.text('homes_joined')} homes have joined. It was $${s.text('old_price')}.`,
+    preview: (s) => `${s.text('homes_joined')} homes are booked. It was $${s.text('old_price')}.`,
     title: (s) => `Your price is now $${s.text('new_price')}`,
     body: (s) => [`Another neighbor joined, so your price went from $${s.text('old_price')} to $${s.text('new_price')}. You do not need to do anything.`, `${s.text('business')} is still set for ${when(s)}.`],
     street: true, button: { label: () => 'See your booking' }, reason: BOOKING,
   },
   [METRICS.dealConfirmed]: {
     subject: (s) => `Confirmed for ${s.text('service_date')}: $${s.text('final_price')}`,
-    preview: (s) => `${s.text('homes_joined')} homes joined. ${s.text('business')} arrives ${s.text('arrival_window')}.`,
+    preview: (s) => `${s.text('homes_joined')} homes are booked. ${s.text('business')} arrives ${s.text('arrival_window')}.`,
     title: () => 'Your block is confirmed',
-    body: (s) => [`${s.text('homes_joined')} homes joined, so ${s.text('business')} is coming on ${when(s)}.`, `Your final price is $${s.text('final_price')}. You pay ${s.text('business')} after the work is done.`],
+    body: (s) => [`${s.text('homes_joined')} homes are booked, so ${s.text('business')} is coming on ${when(s)}.`, `Your final price is $${s.text('final_price')}. You pay ${s.text('business')} after the work is done.`],
     street: true, button: { label: () => 'See your booking' }, reason: BOOKING,
   },
   [METRICS.dealNotFilled]: {
@@ -93,13 +93,13 @@ const EMAILS: Record<string, Email> = {
   },
   [METRICS.closingSoon]: {
     subject: (s) => `Join by ${s.text('join_by')}: ${s.text('service_label')} for $${s.text('your_price')}`,
-    preview: (s) => `${s.text('homes_text')} joined so far. The block closes ${s.text('deadline')}.`,
+    preview: (s) => `${s.text('homes_text')} booked so far. The block closes ${s.text('deadline')}.`,
     title: () => 'This block closes soon',
     body: (s) => [
       `${s.text('business')} is doing ${s.text('service_label')} around ${s.text('area_label')} on ${when(s)}. You can join until ${s.text('deadline')}.`,
-      `${s.text('homes_text')} joined so far, and the price is $${s.text('price_now')}. ` + s.when('drops_with_you', `If you join, it drops to $${s.text('your_price')} for everyone.`,
+      `${s.text('homes_text')} booked so far, and the price is $${s.text('price_now')}. ` + s.when('drops_with_you', `If you join, it drops to $${s.text('your_price')} for everyone.`,
         s.when('next_price', `It drops to $${s.text('next_price')} for everyone when ${s.text('homes_to_next_drop')} more join.`, 'This is the lowest it goes.')),
-      s.when('homes_needed', `The visit goes ahead if ${s.text('homes_needed')} or more join. If too few do, you pay nothing.`, 'Enough homes have joined for the visit to go ahead.'),
+      s.when('homes_needed', `The visit goes ahead if ${s.text('homes_needed')} or more join. If too few do, you pay nothing.`, 'Enough homes are booked for the visit to go ahead.'),
     ],
     street: true, button: { label: (s) => `See the block and join for $${s.text('your_price')}` },
     reason: 'You get this because you asked BlockSave for alerts, and you looked at this block. We send one reminder for each block.',

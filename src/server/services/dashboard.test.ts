@@ -88,7 +88,7 @@ describe('own results', () => {
     const before = ownResults(db, shop.id)
     expect(before.customers.some((c) => c.dealId === d.id)).toBe(false)
     const [customer, neighbor, missed] = activeJoins(db, d.id)
-    completeDeal(db, shop.id, d.id, [customer!.id, neighbor!.id])
+    completeDeal(db, site, shop.id, d.id, [customer!.id, neighbor!.id])
     const after = ownResults(db, shop.id).customers
     expect(after).toHaveLength(before.customers.length + 2)
     expect(after.map((c) => c.joinId)).not.toContain(missed!.id)
@@ -131,7 +131,7 @@ describe('a block over several neighborhoods', () => {
     closeDueDeals(db, site, new Date(d.cutoffAt.getTime() + 1))
     const own = () => new Map(ownResults(db, shop.id).areas.map((a) => [a.areaId, a]))
     const was = own()
-    completeDeal(db, shop.id, d.id, activeJoins(db, d.id).map((j) => j.id))
+    completeDeal(db, site, shop.id, d.id, activeJoins(db, d.id).map((j) => j.id))
     const is = own()
     expect(is.get(SOLWAY)!.homes - was.get(SOLWAY)!.homes).toBe(2)
     expect(is.get(SHERBROOK)!.homes - was.get(SHERBROOK)!.homes).toBe(1)
