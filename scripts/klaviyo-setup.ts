@@ -11,7 +11,7 @@ if (!klaviyoApiKey) {
 }
 try {
   await setUpKlaviyo(klaviyoClient(klaviyoApiKey, 6), (line) => console.log(line))
-  console.log('\nDone. Every flow is a draft, so no email can be sent yet. See docs/klaviyo-setup.md for turning them on.')
+  console.log('\nDone. New flows are drafts and send nothing until you turn them on. See docs/klaviyo-setup.md.')
 } catch (error) {
   console.error(readError(error).message)
   process.exit(1)
