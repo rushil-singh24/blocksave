@@ -4,8 +4,9 @@ import { SERVICE_KEYS, type Service } from '@/domain/services'
 import { METRICS, SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
 import type { Db } from '../db/client'
 import { account, area, business, consent, deal, dealJoin, flyerBatch, homeowner, homeownerService, outbox, user } from '../db/schema'
-import { activeJoins, currentPrice, pricesFor, type Deal } from './deals'
+import { activeJoins, currentPrice, membersOf, pricesFor, type Deal } from './deals'
 import { ALERT_CONSENT, cancelJoin, newJoiner } from './joins'
+import { readJoinToken, readLinkToken } from './links'
 import { enqueue, type Tx } from './outbox'
 import { homeAddress, type Place } from './places'
 
@@ -128,6 +129,12 @@ export function blocksFor(db: Db, person: Homeowner, now = new Date()) {
     .where(and(inArray(deal.id, db.select({ id: flyerBatch.dealId }).from(flyerBatch).where(eq(flyerBatch.areaId, person.areaId))), eq(deal.state, 'open'), gt(deal.cutoffAt, now), inArray(business.service, servicesFor(db, person.id)))).orderBy(asc(deal.serviceDate)).all()
     .filter((row) => !mine.has(row.deal.id)).map((row) => ({ ...row, ...summary(db, row.deal) }))
   return { nearby, joined }
+}
+
+/** The booking behind a signed link: a personal one from an email, or the one given to someone who joined without an account. */
+export function joinByLink(db: Db, secret: string, dealId: string, link: { h?: string | null; j?: string | null }) {
+  const homeownerId = readLinkToken(secret, dealId, link.h), joinId = readJoinToken(secret, dealId, link.j)
+  return membersOf(activeJoins(db, dealId)).find((join) => join.homeownerId === homeownerId || join.id === joinId)
 }
 
 /** Leaves a block, only if this join is theirs and the block is still open. */

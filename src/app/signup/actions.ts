@@ -52,5 +52,5 @@ export async function signupAction(_: SignupState, form: FormData): Promise<Sign
       redirect('/sign-in') // The account is complete, so signing in by hand works.
     }
   }
-  redirect('/home')
+  redirect('/home?welcome=1')
 }

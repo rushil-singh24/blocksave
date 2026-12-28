@@ -9,10 +9,11 @@ import * as s from '../db/schema'
 import { seedDemo } from '../demo/seed'
 import { activeJoins, publishDeal } from './deals'
 import {
-  alertStatus, blocksFor, createHomeowner, leaveBlock, pauseAlerts, pauseInput, servicesFor, servicesInput, setServices, signupInput, startAlerts, stopAlerts, type NewHome,
+  alertStatus, blocksFor, createHomeowner, joinByLink, leaveBlock, pauseAlerts, pauseInput, servicesFor, servicesInput, setServices, signupInput, startAlerts, stopAlerts, type NewHome,
 } from './homeowners'
 import { planningDate, type Business } from './insights'
 import { ALERT_CONSENT, joinDeal } from './joins'
+import { joinToken, linkToken } from './links'
 import { eligibleHomeowners } from './matching'
 import { drainOutbox } from './outbox'
 import { locate } from './places'
@@ -116,6 +117,19 @@ describe('the homeowner’s blocks', () => {
     expect(leaveBlock(db, DEV, join.joinId)).toBe(true)
     expect(leaveBlock(db, DEV, join.joinId)).toBe(false)
     expect(blocksFor(db, person()).nearby).toHaveLength(1)
+  })
+  it('opens a booking only from its own signed link', async () => {
+    const d = await publish(), elsewhere = await publish('420031517003')
+    const join = joinDeal(db, site, d.id, { ...home, wantsUpdates: false, wantsAlerts: false }, 'link')
+    if (!join.ok) throw new Error(join.reason)
+    const secret = site.authSecret, j = joinToken(secret, d.id, join.joinId), h = linkToken(secret, d.id, join.homeownerId)
+    expect(joinByLink(db, secret, d.id, { j })?.id).toBe(join.joinId)
+    expect(joinByLink(db, secret, d.id, { h })?.id).toBe(join.joinId)
+    // Each kind of link works only as itself, unaltered, and on its own block.
+    for (const bad of [{}, { h: j }, { j: h }, { j: join.joinId }, { j: `${j}x` }, { j: `${DEV}.${j.split('.')[1]}` }, { h: linkToken(secret, d.id, DEV) }]) expect(joinByLink(db, secret, d.id, bad)).toBeUndefined()
+    expect(joinByLink(db, secret, elsewhere.id, { j })).toBeUndefined()
+    expect(leaveBlock(db, join.homeownerId, join.joinId)).toBe(true)
+    expect(joinByLink(db, secret, d.id, { j })).toBeUndefined()
   })
   it('promises booking emails only to someone who agreed to email', async () => {
     const pat = created({ wantsAlerts: false })

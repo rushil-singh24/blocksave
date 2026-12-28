@@ -6,6 +6,8 @@ import { Button } from '@/components/button'
 import { SiteHeader } from '@/components/site-header'
 import { currentUser } from '@/server/auth'
 import { db, schema } from '@/server/db'
+import { env } from '@/server/env'
+import { isLocalAddress } from '@/server/env-schema'
 import { signOutToStartAction } from './actions'
 import { StartForm } from './form'
 
@@ -32,7 +34,7 @@ export default async function StartPage() {
         ) : (
           <>
             <p className="mt-3 mb-8 max-w-[60ch] text-lg text-slate">It takes about two minutes. Then you see which neighborhoods are worth a trip.</p>
-            <StartForm needsAccount={!user} />
+            <StartForm needsAccount={!user} canFill={isLocalAddress(env.appUrl)} />
           </>
         )}
       </main>

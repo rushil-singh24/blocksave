@@ -13,3 +13,7 @@ export function readLinkToken(secret: string, dealId: string, token: string | nu
   const given = Buffer.from(signature)
   return given.length === expected.length && timingSafeEqual(given, expected) ? homeownerId : null
 }
+
+/** Lets someone without an account come back to their own booking. It opens that one booking and nothing else about them. */
+export const joinToken = (secret: string, dealId: string, joinId: string) => linkToken(secret, `join:${dealId}`, joinId)
+export const readJoinToken = (secret: string, dealId: string, token: string | null | undefined) => readLinkToken(secret, `join:${dealId}`, token)
