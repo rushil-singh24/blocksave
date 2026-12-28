@@ -53,6 +53,7 @@ test('the guided tour tells the whole story, and the ranking learns', async ({ p
   await tour.getByRole('button', { name: 'Switch to Maria' }).click()
   await page.waitForURL('**/business')
   await tour.getByRole('link', { name: 'Your blocks' }).click()
+  await page.waitForURL('**/business/deals')
   await page.locator('main a', { hasText: 'Sherbrook' }).first().click()
   await page.waitForURL(block)
   await page.getByRole('button', { name: 'Simulate neighbors' }).click()
