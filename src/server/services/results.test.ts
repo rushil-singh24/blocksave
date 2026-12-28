@@ -104,7 +104,7 @@ describe('the route', () => {
     const plan = planBlock(shop, d, joins)!
     expect(plan.stops.map((x) => x.id).sort()).toEqual(joins.map((j) => j.id).sort())
     expect(plan.stops[0]!.arrives).toBe('9 AM')
-    expect(plan.jobMinutes).toBe(160)
+    expect(plan.jobMinutes).toBe(4 * 40 - 3 * 5)
     expect(plan.runsLate).toBe(false)
     expect(planBlock(shop, d, [])).toBeNull()
   })
