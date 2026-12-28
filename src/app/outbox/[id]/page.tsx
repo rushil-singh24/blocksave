@@ -7,13 +7,12 @@ import { previewEmail } from '@/integrations/klaviyo/emails'
 import { currentUser } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
-import { isLocalAddress } from '@/server/env-schema'
 
 export const metadata: Metadata = { title: 'Email preview' }
 
 /** The email a simulated person would get. The layout is the same one stored in Klaviyo. */
 export default async function EmailPreviewPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!isLocalAddress(env.appUrl)) notFound()
+  if (!env.hasDemoTools) notFound()
   const user = await currentUser()
   const row = db.select({ event: schema.outbox, person: { name: schema.homeowner.name, userId: schema.homeowner.userId } }).from(schema.outbox)
     .innerJoin(schema.homeowner, eq(schema.homeowner.id, schema.outbox.homeownerId))

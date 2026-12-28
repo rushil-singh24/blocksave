@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import { Button } from '@/components/button'
 import { SiteHeader } from '@/components/site-header'
 import { env } from '@/server/env'
-import { isLocalAddress } from '@/server/env-schema'
 import { tryAsAction } from './actions'
 import { SignInForm } from './form'
 
@@ -16,7 +15,7 @@ export default function SignInPage() {
     <>
       <SiteHeader tagline />
       <main className="mx-auto grid max-w-6xl gap-12 px-5 py-8 sm:px-8 md:grid-cols-2">
-        {isLocalAddress(env.appUrl) && (
+        {env.hasDemoTools && (
           <section>
             <h1 className="text-2xl">Try the demo</h1>
             <form action={tryAsAction} className="mt-6 space-y-6">

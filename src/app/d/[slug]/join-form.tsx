@@ -23,9 +23,11 @@ interface Props {
   cutoff: string
   updatesText: string
   alertsText: string
+  /** A made-up address that works, for the public demo. */
+  exampleAddress?: string
 }
 
-export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, shop, cutoff, updatesText, alertsText }: Props) {
+export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, shop, cutoff, updatesText, alertsText, exampleAddress }: Props) {
   const [problem, action, pending] = useActionState(joinAction, null)
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, shop
         <>
           <Field label="Your name" name="name" autoComplete="name" required defaultValue={problem?.values?.name} error={problem?.errors?.name?.[0]} />
           <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={problem?.values?.email} error={problem?.errors?.email?.[0]} />
-          <Field label="Street address" name="address" autoComplete="street-address" required hint="With city and zip code. Only this business will see it." defaultValue={problem?.values?.address} error={problem?.errors?.address?.[0]} />
+          <Field label="Street address" name="address" autoComplete="street-address" required hint={exampleAddress ? `For this demo, type ${exampleAddress}.` : 'With city and zip code. Only this business will see it.'} defaultValue={problem?.values?.address} error={problem?.errors?.address?.[0]} />
           <div className="space-y-2">
             <Checkbox name="wantsUpdates" defaultChecked={problem?.values?.wantsUpdates}>{updatesText}</Checkbox>
             <Checkbox name="wantsAlerts" defaultChecked={problem?.values?.wantsAlerts}>{alertsText}</Checkbox>

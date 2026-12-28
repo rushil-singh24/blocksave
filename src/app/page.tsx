@@ -3,7 +3,10 @@ import { buttonClass } from '@/components/button'
 import { SiteHeader } from '@/components/site-header'
 import { DEFAULT_CUSTOMER_SHARE } from '@/domain/config'
 import { priceTable } from '@/domain/pricing'
+import { StartTour } from '@/components/tour'
 import { currentUser } from '@/server/auth'
+import { env } from '@/server/env'
+import { tryAsAction } from './sign-in/actions'
 import { ExampleBlock } from './example-block'
 
 const examplePrices = priceTable(8, {
@@ -32,6 +35,7 @@ export default async function HomePage() {
           <Link href="/signup" className={buttonClass('main')}>Get alerts for my street</Link>
           <Link href="/start" className={buttonClass()}>I run a home service crew</Link>
         </div>
+        {env.mode === 'demo' && env.hasDemoTools && <StartTour tryAs={tryAsAction} />}
         <div className="mt-10"><ExampleBlock prices={examplePrices} /></div>
 
         <section className="mt-14">

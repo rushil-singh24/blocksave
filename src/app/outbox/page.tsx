@@ -8,7 +8,6 @@ import { SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
 import { currentUser } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
-import { isLocalAddress } from '@/server/env-schema'
 
 const STATUS = { pending: 'Waiting to send', sending: 'Sending', sent: 'Sent', failed: 'Failed', blocked: 'Blocked: address not approved' } as const
 
@@ -19,7 +18,7 @@ export const metadata: Metadata = { title: 'Simulated messages' }
 
 /** A window into the message log for people trying the demo. It shows personal links, so it exists only on a local address. */
 export default async function OutboxPage() {
-  if (!isLocalAddress(env.appUrl)) notFound()
+  if (!env.hasDemoTools) notFound()
   const user = await currentUser()
   const isDev = user?.role === 'homeowner'
   const isLive = env.mode === 'live'

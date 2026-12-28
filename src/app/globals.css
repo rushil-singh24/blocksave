@@ -78,3 +78,8 @@
     > main { max-width: none; margin: 0; padding: 0; }
   }
 }
+
+/* Room to scroll the end of the page clear of the tour card. */
+@media screen {
+  body:has([data-tour]) { padding-bottom: 22rem; }
+}

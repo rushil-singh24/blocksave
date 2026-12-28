@@ -1,0 +1,16 @@
+# Hosts the public demo on Render's free plan. It has no Klaviyo key, so it can never send an email.
+services:
+  - type: web
+    name: blocksave-demo
+    runtime: node
+    plan: free
+    buildCommand: npm install -g pnpm@12.6.0 && NODE_ENV=development pnpm install --frozen-lockfile && pnpm build
+    startCommand: node scripts/demo-server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: PUBLIC_DEMO
+        value: "1"
+      - key: AUTH_SECRET
+        generateValue: true

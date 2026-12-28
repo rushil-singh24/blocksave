@@ -62,3 +62,5 @@
 | 2026-12-27 | A simulated block with extra neighborhoods draws most of its joins from the main one | It is where the job is, and it keeps the demo story steady |
 | 2026-12-27 | A suggested price is raised when one more home would otherwise earn the business less | At $113 for 8 homes a full block earned less than 7 homes did. The owner agreed |
 | 2026-12-27 | Alert fatigue for simulated people counts only alerts this database sent | Klaviyo remembers test runs from before a reset, which pushed Sherbrook Street down to number 4. Real people keep the full rule |
+| 2026-12-27 | The public demo gives each visitor their own in-memory copy of the sample data | Visitors cannot break each other's demo, nothing is kept, and the app needs no changes to its screens |
+| 2026-12-27 | The public demo refuses to start with a Klaviyo key | It can never send an email, whoever visits |

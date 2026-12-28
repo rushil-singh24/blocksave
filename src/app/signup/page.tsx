@@ -6,7 +6,6 @@ import { SiteHeader } from '@/components/site-header'
 import { currentUser } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
-import { isLocalAddress } from '@/server/env-schema'
 import { ALERT_CONSENT } from '@/server/services/joins'
 import { SignupForm } from './form'
 
@@ -25,7 +24,7 @@ export default async function SignupPage() {
         <p className="mt-2 mb-8 text-slate">
           {user ? <>You are signed in as {user.email}. Add your home to finish.</> : <>Already have an account? <Link href="/sign-in" className="font-semibold text-sign underline underline-offset-4">Sign in</Link></>}
         </p>
-        <SignupForm hasAccount={user !== null} name={user?.name} alertsText={ALERT_CONSENT.text} canFill={isLocalAddress(env.appUrl)} />
+        <SignupForm hasAccount={user !== null} name={user?.name} alertsText={ALERT_CONSENT.text} canFill={env.hasDemoTools} />
       </main>
     </>
   )

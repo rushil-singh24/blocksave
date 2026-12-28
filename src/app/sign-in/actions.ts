@@ -6,7 +6,6 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { auth } from '@/server/auth'
 import { env } from '@/server/env'
-import { isLocalAddress } from '@/server/env-schema'
 import { DEMO_PASSWORD, DEMO_USERS } from '@/server/demo/seed'
 
 const credentials = z.object({ email: z.email(), password: z.string().min(1) })
@@ -34,9 +33,9 @@ export async function signOutAction() {
   redirect('/')
 }
 
-/** One-click demo accounts. Refused anywhere but this computer or its local network. */
+/** One-click demo accounts. Only on this computer, its local network or the public demo. */
 export async function tryAsAction(form: FormData) {
-  if (!isLocalAddress(env.appUrl)) return
+  if (!env.hasDemoTools) return
   const who = form.get('who') === 'dev' ? 'dev' : 'maria'
   const result = await signIn(DEMO_USERS[who].email, DEMO_PASSWORD)
   if (typeof result === 'string') throw new Error('Demo accounts are missing. Run: pnpm db:seed')

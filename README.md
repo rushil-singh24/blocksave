@@ -115,6 +115,9 @@ To use a real Klaviyo account, follow [docs/klaviyo-setup.md](docs/klaviyo-setup
 ## Demo
 
 <!-- YOUR VIDEO LINK -->
+<!-- YOUR LIVE DEMO LINK. The first visit can take a minute while the free server wakes up. -->
+
+The live demo gives every visitor their own copy of the sample data and never sends an email. **Take the guided tour** on the home page walks through these steps:
 
 1. Sign in as **Maria**. On the calendar, choose Joan's job and **Open a block around this job**.
 2. Add **Minnesota Street**, look at the prices, and open the block.
@@ -131,6 +134,8 @@ To use a real Klaviyo account, follow [docs/klaviyo-setup.md](docs/klaviyo-setup
 pnpm test
 pnpm typecheck
 pnpm lint
+pnpm exec playwright install chromium   # once
+pnpm test:e2e                           # the whole demo story in a browser
 ```
 
 More than 200 tests cover prices, ranking, privacy and booking. The ones we care about most:

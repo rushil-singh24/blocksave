@@ -123,7 +123,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
           <section className="mt-8 border-t-2 border-asphalt pt-6">
             <h2 className="mb-4 text-xl">Join the block</h2>
             <JoinForm slug={deal.slug} via={homeownerId ? (via === 'link' ? 'link' : 'email') : flyer ? 'flyer' : 'link'} token={homeownerId ? h : null} code={flyer ? c : null} isKnown={homeownerId !== null}
-              joinPriceCents={joinCents} shop={shop.name} cutoff={cutoff} updatesText={UPDATES_CONSENT.text} alertsText={ALERT_CONSENT.text} />
+              joinPriceCents={joinCents} shop={shop.name} cutoff={cutoff} updatesText={UPDATES_CONSENT.text} alertsText={ALERT_CONSENT.text} exampleAddress={env.publicDemo ? `9001 ${label.split(',')[0]}` : undefined} />
           </section>
         )}
         {isOpen && <div className="mt-8"><PriceList rows={rows} /></div>}
