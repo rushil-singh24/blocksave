@@ -14,7 +14,7 @@ export default function SignInPage() {
   return (
     <>
       <SiteHeader tagline />
-      <main className="mx-auto grid max-w-6xl gap-12 px-5 py-8 sm:px-8 md:grid-cols-2">
+      <main id="main" className="mx-auto grid max-w-6xl gap-12 px-5 py-8 sm:px-8 md:grid-cols-2">
         {env.hasDemoTools && (
           <section>
             <h1 className="text-2xl">Try the demo</h1>

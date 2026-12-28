@@ -37,7 +37,7 @@ export function Calendar({ month, chosen, picked, today, entries }: { month: str
   const boxes = [...days, ...Array<null>((7 - (days.length % 7)) % 7).fill(null)]
   return (
     <section aria-labelledby="month">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <h2 id="month" className="text-lg whitespace-nowrap sm:mr-1 sm:text-xl" aria-live="polite">{showMonth(month)}</h2>
         <Link scroll={false} href={planHref({ ...keep, month: addMonths(month, -1) })} aria-label="Previous month" className={step}>&lsaquo;</Link>
         <Link scroll={false} href={planHref({ ...keep, month: addMonths(month, 1) })} aria-label="Next month" className={step}>&rsaquo;</Link>
@@ -53,10 +53,10 @@ export function Calendar({ month, chosen, picked, today, entries }: { month: str
           return (
             <li key={date} className="min-w-0 bg-fog">
               <Link scroll={false} href={planHref({ date })} aria-current={date === chosen ? 'date' : undefined}
-                aria-label={[`${showDate(date)}${date === today ? ', today' : ''}`, ...here.map((e) => `${inWords(e)}, ${e.title}`)].join('. ')}
                 className={`block h-full min-h-11 p-[3px] hover:bg-paper focus-visible:relative focus-visible:z-10 aria-[current]:bg-paper aria-[current]:outline-3 aria-[current]:-outline-offset-3 aria-[current]:outline-asphalt ${date < today ? 'text-slate' : ''}`}>
-                <span className={`block px-1 font-sign leading-tight tabular-nums ${date === today ? 'font-black underline decoration-2 underline-offset-2' : 'font-bold'}`}>{Number(date.slice(8))}</span>
-                {here.slice(0, 2).map((e) => <Chip key={e.id} entry={e} />)}
+                <span className="sr-only">{[`${showDate(date)}${date === today ? ', today' : ''}`, ...here.map((e) => `${inWords(e)}, ${e.title}`)].join('. ')}</span>
+                <span aria-hidden="true" className={`block px-1 font-sign leading-tight tabular-nums ${date === today ? 'font-black underline decoration-2 underline-offset-2' : 'font-bold'}`}>{Number(date.slice(8))}</span>
+                <span aria-hidden="true">{here.slice(0, 2).map((e) => <Chip key={e.id} entry={e} />)}</span>
                 {here.length > 2 && <span className="text-sm" aria-hidden="true">+{here.length - 2}</span>}
               </Link>
             </li>

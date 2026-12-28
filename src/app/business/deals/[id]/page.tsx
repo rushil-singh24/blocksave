@@ -46,7 +46,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
       <div className="mt-8"><StreetStrip prices={pricesFor(db, deal.id)} homesJoined={joins.length} peakHomes={deal.peakHomes} /></div>
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
-        <section>
+        <section className="min-w-0">
           <h2 className="text-xl">Homes on this block</h2>
           {customer && joined > 0 && <p className="mt-1 text-slate">Your customer, plus {plural(joined, 'neighbor')} who joined. They all pay the same price.</p>}
           <ul className="mt-3 flex flex-col border-t-2 border-asphalt">
@@ -54,12 +54,12 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
             {joins.map((j, i) => <li key={j.id} className="grid grid-cols-[2.25rem_1fr] gap-x-2 border-b border-curb py-3 sm:grid-cols-[2.25rem_1fr_auto]"><span className="font-sign text-xl leading-tight font-black tabular-nums text-sign">{i + 1}</span><span><strong>{j.name}</strong><br />{j.address}</span><span className="text-slate max-sm:col-start-2">{CAME_FROM[j.channel]}</span></li>)}
           </ul>
         </section>
-        <section className="space-y-6">
+        <section className="min-w-0 space-y-6">
           <BlockMap label="Map of homes on this block" className="h-80" areas={areas.map((a, i) => ({ id: a.id, label: a.label, center: { lat: a.lat, lon: a.lon }, boundary: a.boundary, shade: i === 0 ? 2 : 1 }))}
             pins={joins.map((j, i) => ({ id: j.id, lat: j.lat, lon: j.lon, text: String(i + 1), label: j.address }))} />
           <div>
             <h2 className="text-xl">Share it</h2>
-            <p className="mt-2 break-words"><Link href={url} className="text-sign underline">{url}</Link></p>
+            <p className="mt-2 wrap-anywhere"><Link href={url} className="text-sign underline">{url}</Link></p>
             {deal.state === 'open' && <div className="mt-3"><CopyLink url={url} /></div>}
             {deal.state === 'open' && customer && <p className="mt-3">Send it to {customer.name} to pass on. When a neighbor joins, {customer.name} pays less too.</p>}
             <ul className="mt-3 text-slate">

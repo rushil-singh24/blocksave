@@ -45,6 +45,8 @@
 }
 
 @layer base {
+  /* Keeps whatever has keyboard focus clear of the bar at the bottom. */
+  html { scroll-padding-bottom: 4rem; }
   body {
     background: var(--color-fog);
     color: var(--color-asphalt);
@@ -82,4 +84,5 @@
 /* Room to scroll the end of the page clear of the tour card. */
 @media screen {
   body:has([data-tour]) { padding-bottom: 22rem; }
+  html:has([data-tour]) { scroll-padding-bottom: 22rem; }
 }

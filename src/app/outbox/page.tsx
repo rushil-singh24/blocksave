@@ -30,7 +30,7 @@ export default async function OutboxPage() {
   return (
     <>
       <SiteHeader links={[{ href: '/business', label: 'Maria’s business' }]} />
-      <main className="mx-auto max-w-4xl px-5 pb-12 sm:px-8">
+      <main id="main" className="mx-auto max-w-4xl px-5 pb-12 sm:px-8">
         <h1 className="py-6 text-2xl sm:text-3xl">{isDev ? 'Dev’s simulated messages' : 'Simulated messages'}</h1>
         <p className="max-w-[66ch] text-slate">{isLive ? 'Each row is an event sent to Klaviyo for a simulated person. They have no email address, so none of these were emailed.' : 'Each row is an event the app would send to Klaviyo. Nothing here was emailed to anyone.'}</p>
         <ul className="mt-6 border-t-2 border-asphalt">

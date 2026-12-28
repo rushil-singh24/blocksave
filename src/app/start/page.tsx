@@ -20,7 +20,7 @@ export default async function StartPage() {
   return (
     <>
       <SiteHeader tagline links={user ? [] : [{ href: '/sign-in', label: 'Sign in' }]} />
-      <main className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
+      <main id="main" className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
         <h1 className="mt-4 text-2xl sm:text-3xl">Set up your shop</h1>
         {user && !isOwner ? (
           <div className="mt-6 space-y-5 border-t-2 border-asphalt pt-5">

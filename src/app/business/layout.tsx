@@ -12,7 +12,7 @@ export default async function BusinessLayout({ children }: { children: ReactNode
           { href: '/business/dashboard', label: 'Dashboard' }, { href: '/business/settings', label: 'Shop settings' },
         ]} />
       </div>
-      <main className="mx-auto max-w-6xl px-5 pb-12 sm:px-8">{children}</main>
+      <main id="main" className="mx-auto max-w-6xl px-5 pb-12 sm:px-8">{children}</main>
     </>
   )
 }

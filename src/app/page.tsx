@@ -26,7 +26,7 @@ export default async function HomePage() {
   return (
     <>
       <SiteHeader tagline links={[user ? { href: user.role === 'business' ? '/business' : '/home', label: 'Go to your page' } : { href: '/sign-in', label: 'Sign in' }]} />
-      <main className="mx-auto max-w-6xl px-5 pb-12 sm:px-8">
+      <main id="main" className="mx-auto max-w-6xl px-5 pb-12 sm:px-8">
         <h1 className="mt-8 max-w-[18ch] text-3xl font-black sm:mt-12 sm:text-4xl">Get a better price when a crew is already on your street</h1>
         <p className="mt-5 max-w-[56ch] text-lg text-slate">
           One trip to your street costs a crew less than five trips across town. When neighbors book the same day, everyone shares the savings.

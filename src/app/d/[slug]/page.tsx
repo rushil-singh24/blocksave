@@ -76,7 +76,7 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
   return (
     <>
       <SiteHeader tagline />
-      <main className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
+      <main id="main" className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
         <h1 className="mt-4 text-2xl sm:text-3xl">{serviceName(shop.service, shop.customService)} on {label}</h1>
         <p className="mt-3 text-lg">{shop.name}, <strong>{showDate(deal.serviceDate)}</strong>, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}.</p>
         {isOpen && hasCustomer && <p className="mt-1">The crew is already booked at 1 home nearby that day.</p>}

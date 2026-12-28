@@ -117,7 +117,7 @@ export function Planner({ children, areas, jobs, shop, date, dateLabel, focus, c
     <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,6fr)] lg:grid-rows-[auto_1fr]">
       <div>{children}</div>
 
-      <section aria-label="Map" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <section aria-label="Neighborhood map" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="lg:sticky lg:top-4">
           <label htmlFor={milesId} className="flex min-h-11 flex-wrap items-center gap-x-4">
             <span>Show neighborhoods within <strong className="tabular-nums">{miles} {miles === 1 ? 'mile' : 'miles'}</strong></span>

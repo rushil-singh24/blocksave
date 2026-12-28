@@ -23,7 +23,7 @@ export default async function EmailPreviewPage({ params }: { params: Promise<{ i
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
+      <main id="main" className="mx-auto max-w-3xl px-5 pb-12 sm:px-8">
         <p className="pt-6"><Link href="/outbox" className="font-semibold text-sign underline underline-offset-4">Back to messages</Link></p>
         <h1 className="pt-3 text-2xl">{mail.subject}</h1>
         <p className="pt-1 pb-5 text-slate">To {row.person.name}. This is a preview, and it was not emailed.</p>

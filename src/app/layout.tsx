@@ -22,13 +22,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en">
       <body className="pb-16">
+        <a href="#main" className="sr-only font-semibold focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-control focus:bg-paper focus:px-4 focus:py-3">Skip to content</a>
         {children}
         {env.mode === 'demo' && env.hasDemoTools && <Tour tryAs={tryAsAction} />}
-        <p className="fixed inset-x-0 bottom-0 z-50 bg-asphalt px-5 py-2 text-center text-sm text-paper print:hidden">
+        <footer className="fixed inset-x-0 bottom-0 z-50 bg-asphalt px-5 py-2 text-center text-sm text-paper print:hidden">
           {env.mode === 'live'
             ? <>Connected to Klaviyo<span className="max-sm:hidden">: demo people are simulated, and only approved addresses can get email</span>. <Link href="/outbox" className="font-semibold underline underline-offset-2">See messages</Link></>
             : <>Demo mode<span className="max-sm:hidden">: people and messages are simulated{env.publicDemo && '. Use made-up details. Your copy is erased after two idle hours'}</span>. <Link href="/outbox" className="font-semibold underline underline-offset-2">See simulated messages</Link></>}
-        </p>
+        </footer>
       </body>
     </html>
   )

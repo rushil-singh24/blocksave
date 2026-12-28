@@ -18,7 +18,7 @@ export default async function SignupPage() {
   return (
     <>
       <SiteHeader tagline signOut={user !== null} />
-      <main className="mx-auto max-w-2xl px-5 pb-12 sm:px-8">
+      <main id="main" className="mx-auto max-w-2xl px-5 pb-12 sm:px-8">
         <h1 className="mt-4 text-2xl sm:text-3xl">Get alerts for your street</h1>
         <p className="mt-3 text-lg">Tell us where you live and what you need done. When a crew plans a day in your neighborhood, you can join and share the savings.</p>
         <p className="mt-2 mb-8 text-slate">
