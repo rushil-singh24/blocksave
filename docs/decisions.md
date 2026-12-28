@@ -54,3 +54,9 @@
 | 2026-12-27 | Savings include setup time as well as driving | Unloading once is a real saving. The owner enters the minutes |
 | 2026-12-27 | The owner can replace the suggested prices, but prices can never rise as homes join | It is their business, and homeowners are promised the price only goes down |
 | 2026-12-27 | One block can cover up to 5 nearby neighborhoods with one shared price | Every join helps everyone. Farther homes save less driving, so the suggested discount shrinks |
+| 2026-12-27 | Combined totals show a neighborhood only when at least 3 companies besides the viewer worked there | Subtracting your own numbers must not reveal one competitor |
+| 2026-12-27 | The app times reminders, not a Klaviyo delay | Every block has its own deadline, and people may join in between. Each reminder is checked again just before it is sent |
+| 2026-12-27 | Someone who joins without an account gets a signed link to that booking | Otherwise they could not leave, and we promise they can |
+| 2026-12-27 | Extra neighborhoods must be within about 10 minutes' drive, and a block needs 2 days' notice | Longer hops eat the savings, and neighbors need time to answer |
+| 2026-12-27 | Owner prices are whole dollars | Emails and flyers stay easy to read |
+| 2026-12-27 | A simulated block with extra neighborhoods draws most of its joins from the main one | It is where the job is, and it keeps the demo story steady |
