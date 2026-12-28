@@ -7,12 +7,15 @@ import type { Shade } from '@/components/street-map'
 import { MIN_ALERTS_TO_COMPARE, PRIVACY_FLOOR, TIME_ZONE } from '@/domain/config'
 import { showShortDate, weekOf } from '@/domain/dates'
 import type { Action } from '@/domain/ranking'
+import { signupBand } from '@/domain/signups'
 import { requireBusiness } from '@/server/auth'
 import { db } from '@/server/db'
 import { routing } from '@/server/runtime'
+import { FEW_AREAS } from '@/server/services/businesses'
 import { getInsights, planningDate, upcomingWeeks, type AreaInsight } from '@/server/services/insights'
 import { syncAction } from './actions'
 import { Planner, type PlannerArea } from './planner'
+import { findAreasAction } from './settings/actions'
 
 export const metadata: Metadata = { title: 'Where to work next' }
 
@@ -28,8 +31,11 @@ function toPlannerArea(a: AreaInsight, bestCents: number): PlannerArea {
   const responded = a.alerted === 0 ? 'No alerts yet' : a.alerted < MIN_ALERTS_TO_COMPARE ? `${a.engaged}, too few to compare` : `${Math.round((a.engaged / a.alerted) * 100)}%`
   return {
     id: a.areaId, label: a.label, center: a.center, boundary: a.boundary, shade: shadeOf(a, bestCents), number: a.rank,
-    advice: ADVICE[a.action], canOpen: a.action !== 'wait', reason: a.reason, change: a.change,
-    alertNote: a.eligible === 0 ? 'Nobody there can be alerted that week, so plan on flyers.' : a.hasSmallCount || a.eligible < PRIVACY_FLOOR ? 'Fewer than 5 people will get an alert.' : `${plural(a.eligible, 'person', 'people')} will get an alert.`,
+    signupShade: signupBand(a.signedUp), signups: a.hasSmallCount ? 'Fewer than 5' : `${a.signedUp} signed up`,
+    advice: ADVICE[a.action], canOpen: a.action !== 'wait', reason: a.reason,
+    // The usual wording counts responses, which would describe a group we said was too small to count.
+    change: a.change && a.hasSmallCount ? `${a.moved > 0 ? 'Up' : 'Down'} since the last sync.` : a.change,
+    alertNote: a.hasSmallCount ? 'Fewer than 5 people will get an alert, so plan on flyers too.' : a.eligible === 0 ? 'Nobody there can be alerted that week, so plan on flyers.' : a.eligible < PRIVACY_FLOOR ? 'Fewer than 5 people will get an alert.' : `${plural(a.eligible, 'person', 'people')} will get an alert.`,
     facts: [
       ['Homes', String(a.homes)],
       ['Drive', `${Math.round(a.roundTripMinutes / 2)} min${a.isEstimate ? ' (est.)' : ''}`],
@@ -43,10 +49,10 @@ function toPlannerArea(a: AreaInsight, bestCents: number): PlannerArea {
   }
 }
 
-export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ week?: string; sync?: string }> }) {
+export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ week?: string; sync?: string; areas?: string }> }) {
   const shop = await requireBusiness()
   const weeks = upcomingWeeks(db, shop.id)
-  const { week: asked, sync } = await searchParams
+  const { week: asked, sync, areas: lookup } = await searchParams
   const date = weeks.find((w) => w.monday === asked)?.workDay ?? planningDate(db, shop.id)
   const week = weekOf(date).start
   const { areas, syncedAt } = await getInsights(db, routing, shop, new Date(), date)
@@ -84,7 +90,21 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
         </p>
       )}
 
-      {areas.length === 0 ? <p className="border-t-2 border-asphalt py-6">No neighborhoods within {shop.serviceRadiusMiles} miles of your shop yet.</p> : (
+      {areas.length < FEW_AREAS && (
+        <form action={findAreasAction} className="mb-6 border-t-2 border-asphalt py-6">
+          <h2 className="text-xl">{areas.length === 0 ? 'No neighborhoods to rank yet' : 'Only a few neighborhoods to compare'}</h2>
+          <p className="mt-2 mb-4 max-w-[60ch]">
+            {lookup === 'failed' ? 'The Census map service did not answer. Your shop is saved, so try again in a minute.'
+              : lookup === 'none' ? `We found nothing around ${shop.serviceZip} within ${plural(shop.serviceRadiusMiles, 'mile')} of your shop. Check the ZIP and travel radius in your shop settings.`
+              : `We can look for neighborhoods around ${shop.serviceZip}, within ${plural(shop.serviceRadiusMiles, 'mile')} of your shop.`}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Button look={areas.length === 0 ? 'main' : 'plain'} type="submit">Find neighborhoods</Button>
+            <Link href="/business/settings" className="inline-flex min-h-11 items-center font-semibold text-sign underline underline-offset-4">Shop settings</Link>
+          </div>
+        </form>
+      )}
+      {areas.length > 0 && (
         <Planner key={week} areas={areas.map((a) => toPlannerArea(a, best))} shop={{ lat: shop.baseLat, lon: shop.baseLon, radiusMiles: shop.serviceRadiusMiles }} week={week} />
       )}
       <p className="mt-6 max-w-[70ch] text-sm text-slate">Ranked by what a day there should earn after crew time. We use home counts, drive time and responses, never income, age or race.</p>

@@ -20,7 +20,7 @@ export default function HomePage() {
         </p>
         <div className="mt-12"><ExampleBlock prices={examplePrices} /></div>
         <p className="mt-12 border-t-2 border-curb pt-6">
-          Run a home service crew? <Link href="/sign-in" className="font-semibold text-sign underline underline-offset-4">See which neighborhood to visit next</Link>
+          Run a home service crew? <Link href="/start" className="font-semibold text-sign underline underline-offset-4">See which neighborhood to visit next</Link>
         </p>
       </main>
     </>

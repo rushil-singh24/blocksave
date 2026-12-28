@@ -14,7 +14,9 @@ const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 const PLAIN_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#e3e9eb' } }] }
 const RAMP = ['#7db89e', '#579d80', '#2f8163', '#0b6447', '#00452d'] as const
 
-export type Shade = 1 | 2 | 3 | 4 | 5
+/** 0 is not a step on the ramp. It means "too few to say" and draws white with a gray outline. */
+export type Shade = 0 | 1 | 2 | 3 | 4 | 5
+const fillOf = (shade: Shade) => (shade ? RAMP[shade - 1]! : '#ffffff')
 
 export interface MapArea {
   id: string
@@ -46,7 +48,7 @@ interface Props {
 const shapes = (areas: MapArea[], selectedId: string | null) => ({
   type: 'FeatureCollection' as const,
   features: areas.map((a) => ({
-    type: 'Feature' as const, geometry: a.boundary as Geometry, properties: { id: a.id, color: RAMP[a.shade - 1], selected: a.id === selectedId },
+    type: 'Feature' as const, geometry: a.boundary as Geometry, properties: { id: a.id, color: fillOf(a.shade), line: a.shade ? fillOf(a.shade) : '#546168', selected: a.id === selectedId },
   })),
 })
 
@@ -97,7 +99,7 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
         }
         created.addSource('areas', { type: 'geojson', data: shapes(first.areas, null) })
         created.addLayer({ id: 'area-fill', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['case', ['get', 'selected'], 0.35, 0.6] } })
-        created.addLayer({ id: 'area-line', type: 'line', source: 'areas', paint: { 'line-color': ['case', ['get', 'selected'], '#1e2528', ['get', 'color']], 'line-width': ['case', ['get', 'selected'], 4, 1.5] } })
+        created.addLayer({ id: 'area-line', type: 'line', source: 'areas', paint: { 'line-color': ['case', ['get', 'selected'], '#1e2528', ['get', 'line']], 'line-width': ['case', ['get', 'selected'], 4, 1.5] } })
         created.on('click', 'area-fill', (e) => { const id = e.features?.[0]?.properties.id as string | undefined; if (id) select.current?.(id) })
         setMap(created)
       })
@@ -134,8 +136,8 @@ export function StreetMap({ label, areas, pins = [], shop, selectedId = null, on
       element.setAttribute('aria-label', `Number ${a.number}, ${a.label}`)
       element.setAttribute('aria-pressed', String(isSelected))
       element.addEventListener('click', (e) => { e.stopPropagation(); select.current?.(a.id) })
-      if (!isSelected) element.style.backgroundColor = RAMP[a.shade - 1]!
-      numbered.push(add(a.center, element, `grid cursor-pointer place-items-center rounded-control border-2 border-paper pt-0.5 ${isSelected ? 'size-10 bg-asphalt text-xl text-paper' : `size-8 text-base ${a.shade < 3 ? 'text-asphalt' : 'text-paper'}`}`, isSelected ? 100 : 50 - a.number))
+      if (!isSelected) element.style.backgroundColor = fillOf(a.shade)
+      numbered.push(add(a.center, element, `grid cursor-pointer place-items-center rounded-control border-2 pt-0.5 ${a.shade || isSelected ? 'border-paper' : 'border-slate'} ${isSelected ? 'size-10 bg-asphalt text-xl text-paper' : `size-8 text-base ${a.shade < 3 ? 'text-asphalt' : 'text-paper'}`}`, isSelected ? 100 : 50 - a.number))
     }
     for (const p of pins) {
       const element = document.createElement('div')
