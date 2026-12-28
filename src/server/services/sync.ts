@@ -1,8 +1,9 @@
 import { and, eq, gte, inArray } from 'drizzle-orm'
-import type { MessagingGateway } from '@/integrations/messaging/types'
+import { ALERT_FATIGUE } from '@/domain/config'
+import { METRICS, type MessagingGateway } from '@/integrations/messaging/types'
 import type { RoutingProvider } from '@/integrations/routing/provider'
 import type { Db } from '../db/client'
-import { account, business, consent, deal, engagement, homeowner, rankSnapshot, syncCursor } from '../db/schema'
+import { account, business, consent, deal, engagement, homeowner, outbox, rankSnapshot, syncCursor } from '../db/schema'
 import { getInsights } from './insights'
 
 const CURSOR = 'engagement'
@@ -31,6 +32,13 @@ export async function syncEngagement(db: Db, gateway: MessagingGateway, provider
   const justAgreed = new Set(db.select({ id: consent.homeownerId }).from(consent).where(and(eq(consent.granted, true), gte(consent.createdAt, new Date(now.getTime() - 60 * 60_000)))).all().map((c) => c.id))
   const leaving = db.select({ id: homeowner.id }).from(homeowner).where(eq(homeowner.alertsOn, true)).all().filter((p) => optedOut.has(p.id) && !justAgreed.has(p.id)).map((p) => p.id)
 
+  // Klaviyo also remembers alerts from before a local reset. A simulated person is worn out only by alerts this database sent, so a demo
+  // always starts the same way. For real people Klaviyo's word is final, whatever happened to this database.
+  const alerts = new Map<string, number>()
+  for (const e of db.select({ id: outbox.homeownerId }).from(outbox).where(and(eq(outbox.metric, METRICS.crewNearby), eq(outbox.status, 'sent'))).all()) alerts.set(e.id, (alerts.get(e.id) ?? 0) + 1)
+  const simulated = new Set(db.select({ id: homeowner.id }).from(homeowner).where(eq(homeowner.isSimulated, true)).all().map((p) => p.id))
+  const wornOut = [...fatigued].filter((id) => !simulated.has(id) || (alerts.get(id) ?? 0) >= ALERT_FATIGUE.received)
+
   db.transaction((tx) => {
     for (const { businessId, areas } of standings) {
       if (areas.length) tx.insert(rankSnapshot).values(areas.map((a) => ({ businessId, areaId: a.areaId, rank: a.rank, engaged: a.engaged, joined: a.joined, flyerScans: a.flyerScans, takenAt: now }))).run()
@@ -42,7 +50,7 @@ export async function syncEngagement(db: Db, gateway: MessagingGateway, provider
       }).onConflictDoNothing().run()
     }
     tx.update(homeowner).set({ isFatigued: false, isEngaged: false }).run()
-    if (fatigued.size) tx.update(homeowner).set({ isFatigued: true }).where(inArray(homeowner.id, [...fatigued])).run()
+    if (wornOut.length) tx.update(homeowner).set({ isFatigued: true }).where(inArray(homeowner.id, wornOut)).run()
     if (engaged.size) tx.update(homeowner).set({ isEngaged: true }).where(inArray(homeowner.id, [...engaged])).run()
     if (leaving.length) {
       tx.update(homeowner).set({ alertsOn: false }).where(inArray(homeowner.id, leaving)).run()

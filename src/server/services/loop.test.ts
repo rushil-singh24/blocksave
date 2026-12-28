@@ -53,6 +53,19 @@ describe('seed', () => {
   })
 })
 
+describe('after a local reset', () => {
+  it('ignores tiredness Klaviyo remembers for simulated people, and keeps it for real ones', async () => {
+    const [one, two] = db.select().from(s.homeowner).where(eq(s.homeowner.areaId, SHERBROOK)).all()
+    db.update(s.homeowner).set({ isSimulated: false }).where(eq(s.homeowner.id, two!.id)).run()
+    const { fatigued, engaged } = await gateway.readSegments()
+    const isTired = (id: string) => db.select().from(s.homeowner).where(eq(s.homeowner.id, id)).get()!.isFatigued
+    await syncEngagement(db, { ...gateway, readSegments: async () => ({ fatigued: new Set([...fatigued, one!.id, two!.id]), engaged }) }, estimateProvider)
+    expect([isTired(one!.id), isTired(two!.id)]).toEqual([false, true])
+    expect(fatigued.size).toBeGreaterThan(0)
+    expect([...fatigued].every(isTired)).toBe(true)
+  })
+})
+
 describe('publishing', () => {
   it('freezes prices and alerts each eligible person once', async () => {
     const expected = eligibleHomeowners(db, shop.service, planningDate(db, shop.id), SHERBROOK).length

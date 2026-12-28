@@ -61,3 +61,4 @@
 | 2026-12-27 | Owner prices are whole dollars | Emails and flyers stay easy to read |
 | 2026-12-27 | A simulated block with extra neighborhoods draws most of its joins from the main one | It is where the job is, and it keeps the demo story steady |
 | 2026-12-27 | A suggested price is raised when one more home would otherwise earn the business less | At $113 for 8 homes a full block earned less than 7 homes did. The owner agreed |
+| 2026-12-27 | Alert fatigue for simulated people counts only alerts this database sent | Klaviyo remembers test runs from before a reset, which pushed Sherbrook Street down to number 4. Real people keep the full rule |
