@@ -58,5 +58,5 @@ A flow does not email people for events from before it went live. New accounts c
 ## Good to know
 - Simulated people have no email address in Klaviyo and are marked `is_simulated`, so no flow can email them.
 - Street addresses and surnames are never sent to Klaviyo.
-- Klaviyo keeps activity after a local reset. The app ignores blocks it does not know, but the two segments still count that activity. Rehearse in demo mode, or people who ignored three rehearsal alerts will be left out of the next one.
+- Klaviyo keeps activity after a local reset. The app ignores blocks it does not know, and ignores alert fatigue that simulated people built up before the reset. For real people, the segments always count.
 - Only `Crew Nearby` counts as an alert in response rates and in the alert fatigue segment. A click in a reminder counts as a response, as in any other email.

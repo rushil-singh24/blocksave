@@ -1,0 +1,165 @@
+# BlockSave
+
+**The more neighbors, the more you save.** Get a better price when a crew is already on your street.
+
+BlockSave helps home service businesses fill a day in one neighborhood, and gives every home on that block a lower price. Klaviyo tells the right neighbors, and their responses decide where the crew should go next.
+
+Built by one person for the Klaviyo Winter 2027 Hackathon.
+
+<!-- YOUR SCREENSHOT: Maria's calendar and map -->
+
+## Problem Statement
+
+<!-- YOUR STORY: two or three sentences on why you care about this problem. -->
+
+A gutter cleaner drives 27 minutes to clean one house, then 27 minutes back. The neighbors need the same work, but nobody tells them the crew is coming. The business pays for the drive, and the homeowner pays for it in the price.
+
+Grouping nearby jobs is not a new idea. Two parts are hard for a small business:
+
+- **What discount is fair?** Too small and nobody joins. Too big and the day loses money.
+- **Which neighborhoods will answer?** Emailing everyone wastes money and annoys people.
+
+## Solution Overview
+
+1. **Plan.** Maria runs a gutter company. She already has a customer on Sherbrook Street, booked by phone. She puts the job on her calendar.
+2. **Open a block.** She opens a block around that job, picks which nearby neighborhoods hear about it, and checks the suggested prices.
+3. **Tell the neighbors.** Klaviyo emails homeowners there who asked for alerts. A flyer with a QR code reaches homes that have not signed up yet.
+4. **Join.** Each neighbor sees the price now and the price if more homes join. When the price drops, it drops for everyone, including Maria's first customer.
+5. **Learn.** Clicks, views and joins come back from Klaviyo and change which neighborhoods rank highest for her next day.
+
+<!-- YOUR SCREENSHOT: the block page a homeowner sees -->
+
+### How the price is worked out
+
+One trip saves the crew driving and setup time. BlockSave turns those minutes into money, gives customers a share (70% unless the business changes it), and splits it between the homes.
+
+| Homes on the block | Each home pays |
+|---|---|
+| 1 | $189 |
+| 2 | $147 |
+| 3 to 4 | $132 |
+| 5 to 7 | $122 |
+| 8 | $117 |
+
+These are the example prices for Maria's shop. She can change any of them, but a price can never rise as homes join.
+
+### How neighborhoods are ranked
+
+```
+expected homes = people we can email x how often they respond x how often those join
+expected day   = expected homes x price - crew time for the work and the drive
+```
+
+The best expected day comes first. A neighborhood with little history starts near the average, so one lucky click does not send it to the top. Every ranking has a "How is this ranked?" button that shows its real numbers. We never use income, age, race or any other demographic data.
+
+## Architecture / Design Decisions
+
+```mermaid
+flowchart LR
+  B[Business<br/>calendar, prices, route] --> A[BlockSave app<br/>Next.js]
+  H[Homeowner<br/>email link or flyer QR] --> A
+  A <--> D[(SQLite<br/>bookings, addresses,<br/>event queue)]
+  D -->|events and consent| K[Klaviyo<br/>flows, emails, segments]
+  K -->|alerts and reminders| H
+  K -->|clicks, views, joins, fatigue| A
+```
+
+**Stack:** Next.js, React, TypeScript, Tailwind, SQLite with Drizzle, the official Klaviyo Node SDK, and MapLibre with OpenStreetMap data.
+
+- **Joining never waits for Klaviyo.** The booking and its event are saved together. The event is sent afterwards and retried if Klaviyo is down.
+- **Every event has a fixed id,** so sending it twice does not create a duplicate.
+- **Prices are locked when a block opens.** Nobody's price changes because a setting did.
+- **The app decides when a reminder is due.** Each block has its own deadline, and someone may join in the meantime, so each reminder is checked again just before it is sent.
+- **Private by default.** Street addresses never go to Klaviyo. A business sees an address only after that home joins. Counts under 5 show as "fewer than 5".
+
+More decisions and the reasons for them are in [docs/decisions.md](docs/decisions.md).
+
+## Klaviyo API Usage
+
+| API | What we use it for |
+|---|---|
+| **Events** | Sends 9 custom events, such as `Crew Nearby`, `Deal Joined` and `Price Dropped`. Reads responses back to update the ranking. |
+| **Profiles** | Saves neighborhood and services wanted. Subscribes people only right after they tick the consent box, and reads who has unsubscribed. |
+| **Flows** | Seven flows, each started by one of our events. |
+| **Templates** | Seven emails that show live prices and how many homes are booked. |
+| **Segments** | `Alert fatigue` finds people who ignored several alerts, so we stop alerting them. `Engaged neighbors` finds people who respond. |
+| **Lists, Metrics, Accounts** | The homeowner list, looking up metrics, and the sender address. |
+
+One command, `pnpm klaviyo:setup`, creates everything in a new account and is safe to run again.
+
+<!-- YOUR SCREENSHOT: a homeowner's activity in Klaviyo -->
+
+| Email | When it is sent |
+|---|---|
+| Crew Nearby | A crew plans a day in your neighborhood |
+| Deal Joined | You join a block |
+| Price Dropped | Another neighbor joins and your price goes down |
+| Closing Soon | You looked but did not join, and the block closes soon |
+| Deal Confirmed / Deal Not Filled | The deadline passes |
+| Job Completed | The work is done, with a link to share |
+
+## Getting Started
+
+You need Node 22 or newer and pnpm. You do **not** need a Klaviyo account: without a key, the app runs in demo mode with simulated people and shows each message it would send.
+
+```bash
+pnpm install
+pnpm run setup
+pnpm dev
+```
+
+Open http://localhost:3000, choose **Sign in**, and pick a demo person. No other settings are needed.
+
+To use a real Klaviyo account, follow [docs/klaviyo-setup.md](docs/klaviyo-setup.md). Only addresses you list yourself can ever be emailed.
+
+## Demo
+
+<!-- YOUR VIDEO LINK -->
+
+1. Sign in as **Maria**. On the calendar, choose Joan's job and **Open a block around this job**.
+2. Add **Minnesota Street**, look at the prices, and open the block.
+3. In a private window, sign in as **Dev** and join the block.
+4. As Maria, choose **Simulate neighbors** and watch the price drop. Then choose **Advance to cutoff**.
+5. Under **Route**, mark the homes as done.
+6. On the calendar, choose **Refresh responses**. Sherbrook Street moves from number 3 to number 2.
+
+**What is simulated:** the 60 homeowners, their history, the other companies, and the demo buttons that stand in for waiting. The neighborhoods and the map are real.
+
+## Testing / Error Handling
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+```
+
+More than 200 tests cover prices, ranking, privacy and booking. The ones we care about most:
+
+- 20 separate processes try to take the last spot at the same moment. One gets it, and 19 are told the block is full.
+- Klaviyo is unreachable. Joining still works, and each event goes out once when it is back.
+- The same event sent twice counts once.
+- An address that is not on the allowed list is never emailed.
+- One business cannot see another's customers, even by comparing totals.
+
+### Known limits
+
+- Email addresses are not verified at signup yet.
+- A home that joined but was not served does not get a message about it.
+- Drive times are labeled estimates unless you add an OpenRouteService key.
+- All dates use Eastern time.
+- Payment happens directly between the homeowner and the business.
+
+## Future Improvements
+
+- Text messages for people who prefer them.
+- "Fill my Thursday": suggest a full day from the calendar and past responses.
+- Email verification and online payment.
+- A hosted version with a proper database for many businesses.
+
+## Credits and AI Use
+
+- **AI:** built with Claude Code, which wrote code, tests and drafts under my direction. The app itself does not use AI.
+- **Maps:** OpenFreeMap, OpenMapTiles and OpenStreetMap contributors.
+- **Neighborhoods and address lookup:** US Census Bureau.
+- **Fonts:** Overpass and Public Sans, under the SIL Open Font License.
+- **Libraries:** listed in [package.json](package.json).
