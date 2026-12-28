@@ -10,12 +10,12 @@ import { enqueue, type NewEvent } from './outbox'
 import { homeAddress, normalizeAddress, type Place } from './places'
 
 export const ALERT_CONSENT = {
-  version: '2026-12-22',
-  text: 'Email me when a crew is coming to my neighborhood. BlockSave will send alerts about local crews and deals. I can stop at any time.',
+  version: '2026-12-27',
+  text: 'Email me when a crew is coming to my neighborhood. BlockSave will send alerts about local deals, a reminder before one closes, and updates on blocks I join. I can stop at any time.',
 } as const
 export const UPDATES_CONSENT = {
-  version: 'updates-2026-12-22',
-  text: 'Email me about this booking: price drops, confirmation and arrival time.',
+  version: 'updates-2026-12-27',
+  text: 'Email me about this booking: price drops, confirmation, arrival time and a follow-up when the work is done. I can stop at any time.',
 } as const
 
 export type Channel = 'email' | 'flyer' | 'link'

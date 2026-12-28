@@ -86,6 +86,13 @@ describe('reading engagement', () => {
     ], 'F')
     expect(found.map((e) => [e.kind, e.dealId])).toEqual([['received', 'd1'], ['clicked', 'd1']])
   })
+  it('counts a click in a reminder as a response to that block, and never as another alert', () => {
+    const found = toEngagement([
+      raw('1', METRICS.crewNearby, { deal_id: 'd1' }), raw('2', METRICS.crewNearby, { deal_id: 'd2' }),
+      raw('3', METRICS.closingSoon, { deal_id: 'd1', is_simulated: true }), raw('4', 'Received Email', { $flow: 'reminder flow' }), raw('5', 'Clicked Email', { $flow: 'reminder flow' }),
+    ], 'F')
+    expect(found.map((e) => [e.kind, e.dealId, e.channel])).toEqual([['clicked', 'd1', 'email']])
+  })
   it('counts the alert itself for simulated people, and keeps our own event ids', () => {
     const found = toEngagement([
       raw('1', METRICS.crewNearby, { deal_id: 'd1', is_simulated: true, $event_id: 'crew-nearby:9' }),
@@ -105,7 +112,15 @@ describe('emails', () => {
       expect(stored).toContain('{% unsubscribe_link %}')
       expect(stored.replaceAll('{% unsubscribe_link %}', '')).not.toMatch(/<[^>]*\{%[^<]*>/) // Klaviyo breaks conditions inside a tag
     }
+    expect(EMAIL_NAMES).toHaveLength(7)
+    expect(previewEmail(METRICS.jobCompleted, { email_ok: false })).toBeNull()
     expect(previewEmail(METRICS.dealJoined, { email_ok: false })).toBeNull()
     expect(previewEmail(METRICS.dealViewed, {})).toBeNull()
+  })
+  it('spells out the link to share, in the plain text version too', () => {
+    const { html, text } = klaviyoEmail(METRICS.jobCompleted)
+    expect(html).toContain('<a href="{{ event.share_link|escape }}"')
+    expect(text).toContain('{{ event.share_link }}')
+    expect(previewEmail(METRICS.jobCompleted, { share_link: '"><script>' })!.html).not.toContain('<script>')
   })
 })

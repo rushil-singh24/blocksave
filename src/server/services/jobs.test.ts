@@ -54,7 +54,7 @@ describe('a block around a customer booked elsewhere', () => {
     joinDeal(db, site, d.id, neighbor(2), 'link')
     closeDueDeals(db, site, new Date(d.cutoffAt.getTime() + 1))
     const ids = activeJoins(db, d.id).map((j) => j.id)
-    expect(completeDeal(db, shop.id, d.id, ids)).toEqual({ ok: true, served: 3 })
+    expect(completeDeal(db, site, shop.id, d.id, ids)).toEqual({ ok: true, served: 3 })
     const events = eventsFor(d)
     expect(events.filter((e) => e.metric === METRICS.jobCompleted)).toHaveLength(2)
     expect(JSON.stringify(events)).not.toMatch(/Nora|Known Lane/)

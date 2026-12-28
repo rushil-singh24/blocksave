@@ -9,6 +9,7 @@ import { db, schema } from '@/server/db'
 import { simulateNeighbors } from '@/server/demo/simulate'
 import { gateway, routing, site, tick } from '@/server/runtime'
 import { closeDueDeals, dealInput, publishDeal } from '@/server/services/deals'
+import { remindLookers } from '@/server/services/reminders'
 import { syncEngagement } from '@/server/services/sync'
 
 export async function syncAction() {
@@ -56,6 +57,14 @@ export async function advanceAction(form: FormData) {
   const now = new Date()
   db.update(schema.deal).set({ cutoffAt: now }).where(eq(schema.deal.id, deal.id)).run()
   closeDueDeals(db, site, now)
+  await tick()
+  revalidatePath(`/business/deals/${deal.id}`)
+}
+
+export async function remindAction(form: FormData) {
+  const deal = await ownDeal(form)
+  if (!deal?.isSimulated || deal.state !== 'open') return
+  remindLookers(db, site, deal.id, new Date())
   await tick()
   revalidatePath(`/business/deals/${deal.id}`)
 }

@@ -3,7 +3,7 @@ import { METRICS } from '../messaging/types'
 import { call, pages, type KlaviyoClient } from './client'
 import { EMAIL_NAMES, klaviyoEmail } from './emails'
 import { eventBody } from './gateway'
-import { ALERT_FLOW, flowName, LIST_NAME, NATIVE, SEGMENTS } from './names'
+import { ALERT_EMAILS, ALERT_FLOW, flowName, LIST_NAME, NATIVE, SEGMENTS } from './names'
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
 type Report = (line: string) => void
@@ -92,8 +92,8 @@ export async function setUpKlaviyo(client: KlaviyoClient, report: Report) {
           definition: {
             triggers: [{
               type: 'metric', id: metric(name),
-              // Booking emails go only to people who ticked the booking box. Alerts are already limited by our matching.
-              triggerFilter: name === METRICS.crewNearby ? null : { conditionGroups: [{ conditions: [{ type: 'metric-property', metricId: metric(name), field: 'email_ok', filter: { type: 'boolean', operator: 'equals', value: true } }] }] },
+              // Booking emails go only to people who ticked the booking box. Alerts and reminders are already limited by our matching.
+              triggerFilter: ALERT_EMAILS.includes(name) ? null : { conditionGroups: [{ conditions: [{ type: 'metric-property', metricId: metric(name), field: 'email_ok', filter: { type: 'boolean', operator: 'equals', value: true } }] }] },
             }],
             profileFilter: { conditionGroups: [{ conditions: [{ type: 'profile-marketing-consent', consent: { channel: 'email', canReceiveMarketing: true, consentStatus: { subscription: 'subscribed', filters: null } } }] }] },
             actions: [{

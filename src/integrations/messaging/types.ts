@@ -6,6 +6,7 @@ export const METRICS = {
   priceDropped: 'Price Dropped',
   dealConfirmed: 'Deal Confirmed',
   dealNotFilled: 'Deal Not Filled',
+  closingSoon: 'Closing Soon',
   jobCompleted: 'Job Completed',
 } as const
 

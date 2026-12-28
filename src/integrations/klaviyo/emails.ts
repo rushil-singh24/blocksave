@@ -37,6 +37,8 @@ interface Email {
   body(s: Slots): string[]
   street: boolean
   button?: { label(s: Slots): string }
+  /** The slot holding a link to pass on. It is spelled out, so it can be copied. */
+  share?: string
   /** Why this person gets this email. */
   reason: string
 }
@@ -89,6 +91,30 @@ const EMAILS: Record<string, Email> = {
     body: (s) => [`${s.text('business')} needed ${s.text('min_homes')} homes near ${s.text('area_label')} and did not reach that by the deadline. You owe nothing.`],
     street: false, reason: BOOKING,
   },
+  [METRICS.closingSoon]: {
+    subject: (s) => `Join by ${s.text('join_by')}: ${s.text('service_label')} for $${s.text('your_price')}`,
+    preview: (s) => `${s.text('homes_text')} joined so far. The block closes ${s.text('deadline')}.`,
+    title: () => 'This block closes soon',
+    body: (s) => [
+      `${s.text('business')} is doing ${s.text('service_label')} around ${s.text('area_label')} on ${when(s)}. You can join until ${s.text('deadline')}.`,
+      `${s.text('homes_text')} joined so far, and the price is $${s.text('price_now')}. ` + s.when('drops_with_you', `If you join, it drops to $${s.text('your_price')} for everyone.`,
+        s.when('next_price', `It drops to $${s.text('next_price')} for everyone when ${s.text('homes_to_next_drop')} more join.`, 'This is the lowest it goes.')),
+      s.when('homes_needed', `The visit goes ahead if ${s.text('homes_needed')} or more join. If too few do, you pay nothing.`, 'Enough homes have joined for the visit to go ahead.'),
+    ],
+    street: true, button: { label: (s) => `See the block and join for $${s.text('your_price')}` },
+    reason: 'You get this because you asked BlockSave for alerts, and you looked at this block. We send one reminder for each block.',
+  },
+  [METRICS.jobCompleted]: {
+    subject: (s) => `Thanks for joining the block with ${s.text('business')}`,
+    preview: (s) => `Your price was $${s.text('final_price')}.` + s.when('saved', ` That is $${s.text('saved')} less than the price for one home.`),
+    title: () => 'Thanks for joining the block',
+    body: (s) => [
+      `${s.text('business')} marked your ${s.text('service_label')} on ${s.text('service_date')} as done.`,
+      `Your price was $${s.text('final_price')}.` + s.when('saved', ` With only one home it would have been $${s.text('one_home_price')}, so you saved $${s.text('saved')}.`),
+      'Know a neighbor who would like to hear when a crew is coming? Send them this link to sign up:',
+    ],
+    street: false, share: 'share_link', reason: BOOKING,
+  },
 }
 
 export const EMAIL_NAMES = Object.keys(EMAILS)
@@ -120,7 +146,7 @@ const page = (email: Email, s: Slots) => `<!DOCTYPE html>
 <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:28px 24px;${BODY};font-size:16px;line-height:25px;color:#1e2528">
 <h1 style="margin:0 0 16px;${FONT};font-size:28px;line-height:32px;font-weight:800;color:#1e2528">${email.title(s)}</h1>
 ${email.body(s).map((p) => `<p style="margin:0 0 16px">${p}</p>`).join('\n')}
-${email.street ? street(s) : ''}
+${email.share ? `<p style="margin:0 0 16px"><a href="${s.text(email.share)}" style="color:#00603f;font-weight:700;word-break:break-all">${s.text(email.share)}</a></p>` : ''}${email.street ? street(s) : ''}
 ${email.button ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffb81c" style="background:#ffb81c;border-radius:4px"><a href="${s.text('link')}" style="display:inline-block;padding:14px 22px;${FONT};font-size:18px;font-weight:800;color:#1e2528;text-decoration:none">${email.button.label(s)}</a></td></tr></table>` : ''}
 </td></tr>
 <tr><td style="padding:20px 24px;${BODY};font-size:14px;line-height:21px;color:#546168">${email.reason} <a href="${s.unsubscribe}" style="color:#00603f">Unsubscribe</a><br>${s.sender}</td></tr>
@@ -137,7 +163,7 @@ export function klaviyoEmail(metric: string) {
   const version = createHash('sha256').update(html).digest('hex').slice(0, 12)
   return {
     subject: plain(email.subject(s)), preview: plain(email.preview(s)), version, html: html.replace('<title>', `<meta name="blocksave-version" content="${version}"><title>`),
-    text: plain([email.title(s), ...email.body(s), ...(email.button ? [`${email.button.label(s)}: ${s.text('link')}`] : []), `${email.reason} Unsubscribe: ${s.unsubscribe}`, s.sender].join('\n\n')),
+    text: plain([email.title(s), ...email.body(s), ...(email.share ? [s.text(email.share)] : []), ...(email.button ? [`${email.button.label(s)}: ${s.text('link')}`] : []), `${email.reason} Unsubscribe: ${s.unsubscribe}`, s.sender].join('\n\n')),
   }
 }
 
