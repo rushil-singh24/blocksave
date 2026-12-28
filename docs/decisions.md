@@ -32,3 +32,6 @@
 | 2026-12-22 | Events for deals this database does not know are ignored | Klaviyo keeps old rehearsals after a local reset |
 | 2026-12-22 | Only a first name goes to Klaviyo | Nothing there needs a surname or an address |
 | 2026-12-22 | The list uses single opt-in | The consent box on our page is the opt-in, and its wording and time are stored |
+| 2026-12-27 | QR codes are drawn by `uqr` (MIT) as SVG | No dependencies, and vectors print sharply |
+| 2026-12-27 | Maria picks the number 3 neighborhood in the demo | It lets the ranking visibly change, which is the point of the app |
+| 2026-12-27 | The map can be shaded by sign-ups, never by addresses | Shows interest without revealing a home before it joins |

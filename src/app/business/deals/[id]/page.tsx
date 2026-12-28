@@ -2,6 +2,7 @@ import { and, count, eq } from 'drizzle-orm'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { BlockNav } from '@/components/block-nav'
 import { Button } from '@/components/button'
 import { DealStateLabel } from '@/components/deal-state'
 import { plural } from '@/components/format'
@@ -32,6 +33,7 @@ export default async function DealPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="py-6">
       {deal.state === 'open' && <KeepFresh />}
+      <BlockNav dealId={deal.id} current="" />
       <DealStateLabel state={deal.state} />
       <h1 className="mt-2 text-2xl sm:text-3xl">{place.label}</h1>
       <p className="mt-2 text-slate">{showDate(deal.serviceDate)}, {showTime(deal.windowStart)} to {showTime(deal.windowEnd)}. {alerts > 0 && alerts < PRIVACY_FLOOR ? 'Fewer than 5 people' : plural(alerts, 'person', 'people')} alerted.</p>

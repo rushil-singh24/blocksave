@@ -27,6 +27,15 @@ export const requireBusiness = cache(async () => {
   const user = await currentUser()
   if (!user) redirect('/sign-in')
   const shop = db.select().from(schema.business).where(eq(schema.business.ownerId, user.id)).get()
-  if (!shop) redirect('/')
+  if (!shop) redirect(user.role === 'business' ? '/start' : '/home')
   return shop
+})
+
+/** The signed-in homeowner. Every homeowner page and action starts here. */
+export const requireHomeowner = cache(async () => {
+  const user = await currentUser()
+  if (!user) redirect('/sign-in')
+  const person = db.select().from(schema.homeowner).where(eq(schema.homeowner.userId, user.id)).get()
+  if (!person) redirect(user.role === 'business' ? '/business' : '/signup')
+  return person
 })
