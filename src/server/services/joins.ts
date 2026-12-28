@@ -31,7 +31,7 @@ export const newJoiner = z.object({
 export type Joiner = { homeownerId: string } | (z.output<typeof newJoiner> & { place: Place })
 
 export type JoinResult =
-  | { ok: true; joinId: string; homeownerId: string; priceCents: number; homesJoined: number }
+  | { ok: true; joinId: string; homeownerId: string; priceCents: number; homesJoined: number; willEmail: boolean }
   | { ok: false; reason: 'full' | 'duplicate' | 'closed' | 'too_far' }
 
 /**
@@ -76,7 +76,8 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
 
     const joined = tx.insert(dealJoin).values({
       dealId, homeownerId, homeKey, name: home.name, address: home.address, lat: home.lat, lon: home.lon,
-      wantsUpdates: 'homeownerId' in joiner || joiner.wantsUpdates, channel, createdAt: now,
+      // A known person agreed to booking emails when they turned alerts on. With alerts off, we send them none.
+      wantsUpdates: 'homeownerId' in joiner ? known!.alertsOn : joiner.wantsUpdates, channel, createdAt: now,
     }).returning().get()
 
     const homesJoined = joins.length + 1
@@ -99,7 +100,7 @@ export function joinDeal(db: Db, site: Site, dealId: string, joiner: Joiner, cha
       }
     }
     enqueue(tx, events, now)
-    return { ok: true, joinId: joined.id, homeownerId, priceCents, homesJoined }
+    return { ok: true, joinId: joined.id, homeownerId, priceCents, homesJoined, willEmail: joined.wantsUpdates }
   }, { behavior: 'immediate' })
 }
 

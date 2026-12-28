@@ -4,12 +4,16 @@ import { notFound } from 'next/navigation'
 import { SiteHeader } from '@/components/site-header'
 import { TIME_ZONE } from '@/domain/config'
 import { previewEmail } from '@/integrations/klaviyo/emails'
+import { SUBSCRIBE, UNSUBSCRIBE } from '@/integrations/messaging/types'
 import { currentUser } from '@/server/auth'
 import { db, schema } from '@/server/db'
 import { env } from '@/server/env'
 import { isLocalAddress } from '@/server/env-schema'
 
 const STATUS = { pending: 'Waiting to send', sending: 'Sending', sent: 'Sent', failed: 'Failed', blocked: 'Blocked: address not approved' } as const
+
+/** Requests to Klaviyo about consent, which are not about any one block. */
+const CHOICE: Partial<Record<string, string>> = { [SUBSCRIBE]: 'Agreed to emails', [UNSUBSCRIBE]: 'Stopped all emails' }
 
 export const metadata: Metadata = { title: 'Simulated messages' }
 
@@ -37,7 +41,7 @@ export default async function OutboxPage() {
             return (
               <li key={event.id} className="grid gap-x-6 gap-y-1 border-b border-curb py-4 sm:grid-cols-[11rem_1fr_auto]">
                 <strong className="font-sign text-lg">{event.metric}</strong>
-                <span>To {person.name}{person.userId && !isDev ? ' (demo homeowner)' : ''}. {String(event.properties.area_label)}
+                <span>To {person.name}{person.userId && !isDev ? ' (demo homeowner)' : ''}. {CHOICE[event.metric] ?? String(event.properties.area_label)}
                   {link && <><br /><a href={link} className="font-semibold text-sign underline underline-offset-4">Open the link from this message</a></>}
                   {previewEmail(event.metric, event.properties) && <><br /><a href={`/outbox/${encodeURIComponent(event.id)}`} className="font-semibold text-sign underline underline-offset-4">See the email</a></>}</span>
                 <span className="text-sm text-slate">{event.status === 'sent' ? (isLive ? 'In Klaviyo' : 'Simulated send') : STATUS[event.status]}, {event.occurredAt.toLocaleTimeString('en-US', { timeZone: TIME_ZONE, timeStyle: 'short' })}</span>

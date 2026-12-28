@@ -49,7 +49,7 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, upda
       <input type="hidden" name="code" value={code ?? ''} />
       {problem && <Notice tone="error">{problem.message}</Notice>}
       {isKnown ? (
-        <p>You signed up for alerts, so we already have your address.</p>
+        <p>You have already signed up, so we have your address.</p>
       ) : (
         <>
           <Field label="Your name" name="name" autoComplete="name" required defaultValue={problem?.values?.name} error={problem?.errors?.name?.[0]} />

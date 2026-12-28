@@ -1,6 +1,7 @@
 'use server'
 
 import { APIError } from 'better-auth/api'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { auth } from '@/server/auth'
@@ -26,6 +27,11 @@ export async function signInAction(_: string | null, form: FormData): Promise<st
   const result = await signIn(input.data.email, input.data.password)
   if (typeof result === 'string') return result
   redirect(result.role === 'business' ? '/business' : '/home')
+}
+
+export async function signOutAction() {
+  await auth.api.signOut({ headers: await headers() })
+  redirect('/')
 }
 
 /** One-click demo accounts. Refused anywhere but this computer or its local network. */

@@ -13,6 +13,8 @@ export type Metric = (typeof METRICS)[keyof typeof METRICS]
 
 /** Not a Klaviyo metric. It holds a consent request in the outbox, ahead of that person's events. */
 export const SUBSCRIBE = 'Subscribe'
+/** The opposite request. For one person, only the newest of the two is ever acted on. */
+export const UNSUBSCRIBE = 'Unsubscribe'
 
 export interface Person {
   /** Our homeowner id, which is the Klaviyo external_id. */

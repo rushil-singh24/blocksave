@@ -57,5 +57,5 @@ export async function joinAction(_: JoinState, form: FormData): Promise<JoinStat
   // Sending happens in the background. A messaging problem must never look like a failed join.
   void tick().catch(() => undefined)
   revalidatePath(`/d/${deal.slug}`)
-  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined, willEmail: homeownerId ? true : values.wantsUpdates }
+  return { status: 'joined', priceCents: result.priceCents, homesJoined: result.homesJoined, willEmail: result.willEmail }
 }
