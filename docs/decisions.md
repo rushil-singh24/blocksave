@@ -64,3 +64,4 @@
 | 2026-12-27 | Alert fatigue for simulated people counts only alerts this database sent | Klaviyo remembers test runs from before a reset, which pushed Sherbrook Street down to number 4. Real people keep the full rule |
 | 2026-12-27 | The public demo gives each visitor their own in-memory copy of the sample data | Visitors cannot break each other's demo, nothing is kept, and the app needs no changes to its screens |
 | 2026-12-27 | The public demo refuses to start with a Klaviyo key | It can never send an email, whoever visits |
+| 2026-12-27 | Accessibility was checked with axe on every screen and email, and by keyboard | No WCAG A or AA failures were left. axe is not a dependency, because its license is not on our list |

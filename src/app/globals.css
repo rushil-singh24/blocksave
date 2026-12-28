@@ -86,3 +86,6 @@
   body:has([data-tour]) { padding-bottom: 22rem; }
   html:has([data-tour]) { scroll-padding-bottom: 22rem; }
 }
+
+/* The map library removes the outline from its zoom buttons. */
+html .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--color-asphalt); outline-offset: -3px; box-shadow: none; }

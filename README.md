@@ -144,6 +144,7 @@ More than 200 tests cover prices, ranking, privacy and booking. The ones we care
 - Klaviyo is unreachable. Joining still works, and each event goes out once when it is back.
 - The same event sent twice counts once.
 - An address that is not on the allowed list is never emailed.
+- Every screen can be used with a keyboard, and an automated accessibility scan finds no WCAG A or AA failures.
 - One business cannot see another's customers, even by comparing totals.
 
 ### Known limits
