@@ -8,6 +8,8 @@ import next from 'next'
 process.env.PUBLIC_DEMO = '1'
 const port = Number(process.env.PORT ?? 3000)
 process.env.APP_URL ||= process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`
+// After a form is sent, Next fetches the next page from itself. Behind a secure proxy it would try https on this plain http port and fail.
+process.env.__NEXT_PRIVATE_ORIGIN = `http://localhost:${port}`
 
 const COOKIE = 'blocksave_demo'
 const visitor = (globalThis.blocksaveVisitor = new AsyncLocalStorage())

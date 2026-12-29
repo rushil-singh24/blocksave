@@ -151,3 +151,12 @@ test('after stopping all emails, ticking the box is not enough to start them aga
   await expect(page.locator('main')).toContainText('Alerts are on.')
   expect(problems).toEqual([])
 })
+
+test('behind a secure proxy like Render’s, a button changes the page without a full reload', async ({ page }) => {
+  await page.route((url) => url.port === '3199', (route) => route.continue({ headers: { ...route.request().headers(), 'x-forwarded-proto': 'https' } }))
+  await page.goto('/sign-in')
+  await page.evaluate(() => { document.documentElement.dataset.kept = 'yes' })
+  await page.getByRole('button', { name: 'Try as Maria' }).click()
+  await expect(place(page, 'Sherbrook')).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-kept', 'yes')
+})
