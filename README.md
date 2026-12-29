@@ -117,7 +117,7 @@ To use a real Klaviyo account, follow [docs/klaviyo-setup.md](docs/klaviyo-setup
 ## Demo
 
 <!-- YOUR VIDEO LINK -->
-<!-- YOUR LIVE DEMO LINK. The first visit can take a minute while the free server wakes up. -->
+**[Try the live demo](https://blocksave-demo.onrender.com)**. It sends no email, and the people in it are simulated. The first visit can take a minute while the free server wakes up.
 
 The live demo gives every visitor their own copy of the sample data and never sends an email. **Take the guided tour** on the home page walks through these steps:
 
