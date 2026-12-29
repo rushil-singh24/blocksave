@@ -72,3 +72,4 @@
 | 2026-12-27 | A click counts for the block in its link, and clicks Klaviyo marks as bots are ignored | The last alert someone received is only a guess. Klaviyo's own segments still count bot clicks |
 | 2026-12-27 | With Klaviyo, responses are read every 5 minutes, and rank changes are measured against one saved standing for a day | Small updates would otherwise hide the change they add up to |
 | 2026-12-27 | "Simulate neighbors" also plays the next day, when the rest of the neighborhood hears | A demo cannot wait a day |
+| 2026-12-29 | Block pages use the `same-origin` referrer policy, not `no-referrer` | Private links still never reach other sites. With `no-referrer`, a form sent before the page finished loading was refused |

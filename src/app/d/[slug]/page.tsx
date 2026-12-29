@@ -36,7 +36,7 @@ const load = cache((slug: string) =>
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = load((await params).slug)
   // Personal links carry a token, so this page never passes its address to other sites.
-  return { title: found ? `${serviceName(found.shop.service, found.shop.customService)} on ${found.label}` : 'Not found', referrer: 'no-referrer', robots: { index: false } }
+  return { title: found ? `${serviceName(found.shop.service, found.shop.customService)} on ${found.label}` : 'Not found', referrer: 'same-origin', robots: { index: false } }
 }
 
 const CLOSED = {

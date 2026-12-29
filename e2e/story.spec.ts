@@ -160,3 +160,22 @@ test('behind a secure proxy like Render’s, a button changes the page without a
   await expect(place(page, 'Sherbrook')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-kept', 'yes')
 })
+
+test('joining works even when the button is pressed before the page has finished loading', async ({ page, browser }) => {
+  await page.goto('/sign-in')
+  await page.getByRole('button', { name: 'Try as Maria' }).click()
+  await page.getByRole('link', { name: 'Open a block around this job' }).click()
+  await page.getByRole('button', { name: 'Open the block' }).click()
+  await page.waitForURL(BLOCK)
+  const link = (await page.locator('a[href*="/d/"]').first().getAttribute('href'))!
+
+  // Without JavaScript the browser sends the form by itself, as it does while a slow page is still loading.
+  const early = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
+  await early.goto(link)
+  await expect(early.locator('meta[name=referrer]')).toHaveAttribute('content', 'same-origin') // Other sites must never see a private link.
+  await early.locator('[name=name]').fill('Priya Nair')
+  await early.locator('[name=email]').fill('priya@example.test')
+  await early.locator('[name=address]').fill('9001 Sherbrook Street')
+  await early.getByRole('button', { name: /^Join for/ }).click()
+  await expect(early.locator('main')).toContainText('2 homes booked')
+})
