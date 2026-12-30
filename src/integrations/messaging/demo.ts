@@ -14,16 +14,35 @@ const KIND: Partial<Record<string, EngagementKind>> = {
 /** Stands in for Klaviyo when there is no key. Sent outbox rows are the event log, and nothing leaves this machine. */
 export function demoGateway(db: Db): MessagingGateway {
   const readEngagement = async (since: Date): Promise<EngagementEvent[]> => {
-    const sent = db.select().from(outbox)
-      .where(and(eq(outbox.status, 'sent'), gte(outbox.sentAt, since), inArray(outbox.metric, Object.keys(KIND)))).all()
-    const clicks = db.select().from(visit)
-      .where(and(eq(visit.channel, 'email'), isNotNull(visit.homeownerId), gte(visit.createdAt, since))).all()
+    const sent = db
+      .select()
+      .from(outbox)
+      .where(
+        and(eq(outbox.status, 'sent'), gte(outbox.sentAt, since), inArray(outbox.metric, Object.keys(KIND))),
+      )
+      .all()
+    const clicks = db
+      .select()
+      .from(visit)
+      .where(and(eq(visit.channel, 'email'), isNotNull(visit.homeownerId), gte(visit.createdAt, since)))
+      .all()
     return [
       ...sent.map((e) => ({
-        id: e.id, kind: KIND[e.metric]!, homeownerId: e.homeownerId, dealId: e.dealId, occurredAt: e.occurredAt,
+        id: e.id,
+        kind: KIND[e.metric]!,
+        homeownerId: e.homeownerId,
+        dealId: e.dealId,
+        occurredAt: e.occurredAt,
         channel: (e.properties.source as EngagementEvent['channel'] | undefined) ?? 'email',
       })),
-      ...clicks.map((v) => ({ id: `click:${v.id}`, kind: 'clicked' as const, homeownerId: v.homeownerId!, dealId: v.dealId, channel: 'email' as const, occurredAt: v.createdAt })),
+      ...clicks.map((v) => ({
+        id: `click:${v.id}`,
+        kind: 'clicked' as const,
+        homeownerId: v.homeownerId!,
+        dealId: v.dealId,
+        channel: 'email' as const,
+        occurredAt: v.createdAt,
+      })),
     ]
   }
   return {
@@ -36,11 +55,17 @@ export function demoGateway(db: Db): MessagingGateway {
       const engaged = new Set<string>()
       for (const e of await readEngagement(new Date(Date.now() - ENGAGED_DAYS * 86_400_000))) {
         const isRecent = e.occurredAt.getTime() > Date.now() - ALERT_FATIGUE.days * 86_400_000
-        if (e.kind === 'received' && isRecent) received.set(e.homeownerId, (received.get(e.homeownerId) ?? 0) + 1)
+        if (e.kind === 'received' && isRecent)
+          received.set(e.homeownerId, (received.get(e.homeownerId) ?? 0) + 1)
         if ((e.kind === 'clicked' || e.kind === 'viewed') && isRecent) active.add(e.homeownerId)
         if (e.kind === 'clicked' || e.kind === 'joined') engaged.add(e.homeownerId)
       }
-      return { fatigued: new Set([...received].filter(([id, n]) => n >= ALERT_FATIGUE.received && !active.has(id)).map(([id]) => id)), engaged }
+      return {
+        fatigued: new Set(
+          [...received].filter(([id, n]) => n >= ALERT_FATIGUE.received && !active.has(id)).map(([id]) => id),
+        ),
+        engaged,
+      }
     },
     readConsent: async () => ({ optedOut: new Set(), confirmed: new Map() }),
     subscribe: async () => {},

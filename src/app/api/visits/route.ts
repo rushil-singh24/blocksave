@@ -23,9 +23,21 @@ export async function POST(request: Request) {
 
   const jar = await cookies()
   const visitorId = jar.get('visitor')?.value ?? crypto.randomUUID()
-  jar.set('visitor', visitorId, { httpOnly: true, sameSite: 'lax', secure: env.appUrl.startsWith('https'), maxAge: 180 * 86_400, path: '/' })
+  jar.set('visitor', visitorId, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: env.appUrl.startsWith('https'),
+    maxAge: 180 * 86_400,
+    path: '/',
+  })
   const homeownerId = readLinkToken(env.authSecret, deal.id, token)
   // Someone we know is one visitor on every device. Everyone else is counted by cookie.
-  recordVisit(db, { dealId: deal.id, channel: via === 'email' && !homeownerId ? 'link' : via, visitorId: homeownerId ? `homeowner:${homeownerId}` : visitorId, homeownerId, flyerCode: code })
+  recordVisit(db, {
+    dealId: deal.id,
+    channel: via === 'email' && !homeownerId ? 'link' : via,
+    visitorId: homeownerId ? `homeowner:${homeownerId}` : visitorId,
+    homeownerId,
+    flyerCode: code,
+  })
   return new Response(null, { status: 204 })
 }

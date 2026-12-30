@@ -10,7 +10,11 @@ export interface Place extends Point {
   areaId: string
 }
 
-export const normalizeAddress = (text: string) => text.toLowerCase().replace(/[^a-z0-9#]+/g, ' ').trim()
+export const normalizeAddress = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9#]+/g, ' ')
+    .trim()
 
 /** The geocoder drops unit numbers, so put back the one that was typed. The crew needs it. */
 export function homeAddress(matchedAddress: string, typed: string): string {
@@ -30,14 +34,28 @@ export async function locate(db: Db, address: string): Promise<Place | null> {
     const [fetched] = await fetchAreas([found.areaId])
     if (!fetched) return null
     const zip = /\b\d{5}\b(?!.*\b\d{5}\b)/.exec(found.matchedAddress)?.[0]
-    const street = (found.matchedAddress.split(',')[0] ?? '').replace(/^\S+\s+/, '').toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase())
-    db.insert(area).values({ ...fetched, label: `Near ${street}${zip ? `, ${zip}` : ''}` }).onConflictDoNothing().run()
+    const street = (found.matchedAddress.split(',')[0] ?? '')
+      .replace(/^\S+\s+/, '')
+      .toLowerCase()
+      .replace(/\b[a-z]/g, (c) => c.toUpperCase())
+    db.insert(area)
+      .values({ ...fetched, label: `Near ${street}${zip ? `, ${zip}` : ''}` })
+      .onConflictDoNothing()
+      .run()
   }
-  db.insert(geocodeCache).values({ query, ...found }).onConflictDoNothing().run()
+  db.insert(geocodeCache)
+    .values({ query, ...found })
+    .onConflictDoNothing()
+    .run()
   return found
 }
 
-export async function roundTrip(db: Db, provider: RoutingProvider, from: Point, to: Point): Promise<DriveTime> {
+export async function roundTrip(
+  db: Db,
+  provider: RoutingProvider,
+  from: Point,
+  to: Point,
+): Promise<DriveTime> {
   const at = (p: Point) => `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`
   const key = `${provider.name}:${at(from)}:${at(to)}`
   const cached = db.select().from(driveTimeCache).where(eq(driveTimeCache.key, key)).get()
@@ -45,7 +63,10 @@ export async function roundTrip(db: Db, provider: RoutingProvider, from: Point, 
   const oneWay = await provider.driveTime(from, to)
   // A fallback estimate is not cached under the real provider's name, so the next request tries again.
   if (oneWay.isEstimate === (provider.name === 'estimate')) {
-    db.insert(driveTimeCache).values({ key, ...oneWay }).onConflictDoNothing().run()
+    db.insert(driveTimeCache)
+      .values({ key, ...oneWay })
+      .onConflictDoNothing()
+      .run()
   }
   return { minutes: oneWay.minutes * 2, isEstimate: oneWay.isEstimate }
 }

@@ -15,5 +15,9 @@ export interface NewEvent {
 
 /** With a later `now`, an event waits until then. */
 export function enqueue(tx: Tx | Db, events: NewEvent[], now = new Date()) {
-  if (events.length) tx.insert(outbox).values(events.map((e) => ({ ...e, occurredAt: now, nextAttemptAt: now }))).onConflictDoNothing().run()
+  if (events.length)
+    tx.insert(outbox)
+      .values(events.map((e) => ({ ...e, occurredAt: now, nextAttemptAt: now })))
+      .onConflictDoNothing()
+      .run()
 }

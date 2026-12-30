@@ -8,5 +8,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ file: stri
   const { file } = await params
   if (!FILES.has(file)) return new Response(null, { status: 404 })
   const code = await readFile(join(process.cwd(), 'node_modules/maplibre-gl/dist', file))
-  return new Response(new Uint8Array(code), { headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } })
+  return new Response(new Uint8Array(code), {
+    headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  })
 }

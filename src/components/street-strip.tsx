@@ -5,8 +5,16 @@ import { columnTemplate, houseCenter, streetColumns } from './street-columns'
 
 /** Three house shapes on a 40 x 52 grid, all standing on the baseline. */
 const HOUSES = [
-  { body: 'M4 50V24L20 9l16 15v26Z', windows: ['M10 27h7v7h-7Z', 'M23 27h7v7h-7Z'], door: 'M16.5 50V39h7v11Z' },
-  { body: 'M6 50V12h28v38Z', windows: ['M11 18h7v7h-7Z', 'M22 18h7v7h-7Z', 'M22 32h7v7h-7Z'], door: 'M11 50V34h7v16Z' },
+  {
+    body: 'M4 50V24L20 9l16 15v26Z',
+    windows: ['M10 27h7v7h-7Z', 'M23 27h7v7h-7Z'],
+    door: 'M16.5 50V39h7v11Z',
+  },
+  {
+    body: 'M6 50V12h28v38Z',
+    windows: ['M11 18h7v7h-7Z', 'M22 18h7v7h-7Z', 'M22 32h7v7h-7Z'],
+    door: 'M11 50V34h7v16Z',
+  },
   { body: 'M3 50V28L13 18h14l10 10v22Z', windows: ['M9 31h8v7H9Z'], door: 'M23 50V34h7v16Z' },
 ] as const
 
@@ -15,9 +23,15 @@ export function House({ shape, joined }: { shape: number; joined: boolean }) {
   const cutout = `transition-colors duration-[450ms] ${joined ? 'fill-paper' : 'fill-transparent stroke-control'}`
   return (
     <svg viewBox="0 0 40 52" className="block w-full max-w-16 lg:max-w-24" aria-hidden="true">
-      <path d={house.body} strokeWidth="2" strokeLinejoin="round"
-        className={`transition-colors duration-[450ms] ${joined ? 'fill-sign stroke-sign' : 'fill-paper stroke-control'}`} />
-      {house.windows.map((d) => <path key={d} d={d} strokeWidth="1.5" className={cutout} />)}
+      <path
+        d={house.body}
+        strokeWidth="2"
+        strokeLinejoin="round"
+        className={`transition-colors duration-[450ms] ${joined ? 'fill-sign stroke-sign' : 'fill-paper stroke-control'}`}
+      />
+      {house.windows.map((d) => (
+        <path key={d} d={d} strokeWidth="1.5" className={cutout} />
+      ))}
       <path d={house.door} strokeWidth="1.5" className={cutout} />
     </svg>
   )
@@ -46,8 +60,10 @@ export function StreetStrip({ prices, homesJoined, peakHomes = homesJoined }: St
     <div role="img" aria-label={description} className="@container w-full">
       <div className="px-4 @xl:px-7">
         <div className="relative h-14">
-          <div className="absolute bottom-0 flex -translate-x-1/2 flex-col items-center transition-[left] duration-[450ms] ease-out"
-            style={{ left: `${houseCenter(columns, level) * 100}%` }}>
+          <div
+            className="absolute bottom-0 flex -translate-x-1/2 flex-col items-center transition-[left] duration-[450ms] ease-out"
+            style={{ left: `${houseCenter(columns, level) * 100}%` }}
+          >
             <PricePlate cents={current.priceCents} />
             <span className="h-4 w-1 bg-asphalt" />
           </div>
@@ -58,7 +74,12 @@ export function StreetStrip({ prices, homesJoined, peakHomes = homesJoined }: St
               {c.homes.map((home) => (
                 <span key={home} className="flex min-w-0 flex-1 justify-center">
                   {/* One width for every house, however wide its range is. */}
-                  <span className="flex justify-center" style={{ width: `min(100%, ${(80 / spots).toFixed(2)}cqw)` }}><House shape={home - 1} joined={home <= homesJoined} /></span>
+                  <span
+                    className="flex justify-center"
+                    style={{ width: `min(100%, ${(80 / spots).toFixed(2)}cqw)` }}
+                  >
+                    <House shape={home - 1} joined={home <= homesJoined} />
+                  </span>
                 </span>
               ))}
             </span>
@@ -72,14 +93,24 @@ export function StreetStrip({ prices, homesJoined, peakHomes = homesJoined }: St
         {columns.map((c) => {
           const isCurrent = level >= c.from && level <= c.to
           return (
-            <span key={c.from} className={`mx-0.5 border-t-4 pt-1 whitespace-nowrap ${isCurrent ? 'border-asphalt font-bold' : 'border-curb text-slate'}`}>
-              <span className="block">{c.from === c.to ? c.from : `${c.from} to ${c.to}`}<span className="hidden @xl:inline"> {c.to === 1 ? 'home' : 'homes'}</span></span>
-              <span className="block font-sign text-base leading-tight font-bold tracking-tight text-asphalt @xl:text-lg @xl:tracking-normal">{money(c.priceCents)}</span>
+            <span
+              key={c.from}
+              className={`mx-0.5 border-t-4 pt-1 whitespace-nowrap ${isCurrent ? 'border-asphalt font-bold' : 'border-curb text-slate'}`}
+            >
+              <span className="block">
+                {c.from === c.to ? c.from : `${c.from} to ${c.to}`}
+                <span className="hidden @xl:inline"> {c.to === 1 ? 'home' : 'homes'}</span>
+              </span>
+              <span className="block font-sign text-base leading-tight font-bold tracking-tight text-asphalt @xl:text-lg @xl:tracking-normal">
+                {money(c.priceCents)}
+              </span>
             </span>
           )
         })}
       </div>
-      <p className="mt-1 text-center text-sm text-slate @xl:hidden">Homes on the block, and what each home pays</p>
+      <p className="mt-1 text-center text-sm text-slate @xl:hidden">
+        Homes on the block, and what each home pays
+      </p>
     </div>
   )
 }

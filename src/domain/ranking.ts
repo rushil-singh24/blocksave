@@ -47,15 +47,20 @@ export interface PlatformRates {
 }
 
 const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0)
-const sum = (areas: AreaResponse[], key: 'alerted' | 'engaged' | 'joined' | 'flyersHandedOut' | 'flyerScans') =>
-  areas.reduce((total, a) => total + a[key], 0)
+const sum = (
+  areas: AreaResponse[],
+  key: 'alerted' | 'engaged' | 'joined' | 'flyersHandedOut' | 'flyerScans',
+) => areas.reduce((total, a) => total + a[key], 0)
 
 export function platformRates(areas: AreaResponse[]): PlatformRates {
   const enough = sum(areas, 'alerted') >= RANKING.minAlertsForPlatformRate
   const handedOut = sum(areas, 'flyersHandedOut')
   return {
     engagement: enough ? ratio(sum(areas, 'engaged'), sum(areas, 'alerted')) : RANKING.priorEngagementRate,
-    join: enough && sum(areas, 'engaged') > 0 ? ratio(sum(areas, 'joined'), sum(areas, 'engaged')) : RANKING.priorJoinRate,
+    join:
+      enough && sum(areas, 'engaged') > 0
+        ? ratio(sum(areas, 'joined'), sum(areas, 'engaged'))
+        : RANKING.priorJoinRate,
     scan: handedOut > 0 ? sum(areas, 'flyerScans') / handedOut : null,
   }
 }
@@ -65,7 +70,11 @@ export function smoothedRate(hits: number, tries: number, average: number): numb
   return (hits + RANKING.priorWeight * average) / (tries + RANKING.priorWeight)
 }
 
-const pricingFor = (area: AreaResponse, costs: BusinessCosts): PricingInput => ({ ...costs, roundTripMinutes: area.roundTripMinutes, hopMinutes: area.hopMinutes })
+const pricingFor = (area: AreaResponse, costs: BusinessCosts): PricingInput => ({
+  ...costs,
+  roundTripMinutes: area.roundTripMinutes,
+  hopMinutes: area.hopMinutes,
+})
 
 export interface Trip {
   roundTripMinutes: number
@@ -73,12 +82,22 @@ export interface Trip {
 }
 
 /** Crew minutes for a whole day: driving, the jobs, and the setup that later homes do not need again. */
-const dayMinutes = (homes: number, trip: Trip, costs: Pick<BusinessCosts, 'minutesPerJob' | 'setupMinutesSaved'>) =>
-  homes * costs.minutesPerJob + trip.roundTripMinutes + Math.max(0, homes - 1) * (trip.hopMinutes - (costs.setupMinutesSaved ?? 0))
+const dayMinutes = (
+  homes: number,
+  trip: Trip,
+  costs: Pick<BusinessCosts, 'minutesPerJob' | 'setupMinutesSaved'>,
+) =>
+  homes * costs.minutesPerJob +
+  trip.roundTripMinutes +
+  Math.max(0, homes - 1) * (trip.hopMinutes - (costs.setupMinutesSaved ?? 0))
 
 /** What a day earns after crew time, when each home pays `priceEachCents`. */
-export const earningsCents = (homes: number, priceEachCents: number, trip: Trip, costs: Pick<BusinessCosts, 'crewCostPerHourCents' | 'minutesPerJob' | 'setupMinutesSaved'>) =>
-  Math.round(homes * priceEachCents - (costs.crewCostPerHourCents / 60) * dayMinutes(homes, trip, costs))
+export const earningsCents = (
+  homes: number,
+  priceEachCents: number,
+  trip: Trip,
+  costs: Pick<BusinessCosts, 'crewCostPerHourCents' | 'minutesPerJob' | 'setupMinutesSaved'>,
+) => Math.round(homes * priceEachCents - (costs.crewCostPerHourCents / 60) * dayMinutes(homes, trip, costs))
 
 /** The same at our suggested price. `homes` may be fractional, because it can be an expectation. */
 export function dayProfitCents(homes: number, area: AreaResponse, costs: BusinessCosts): number {
@@ -90,8 +109,14 @@ export function dayProfitCents(homes: number, area: AreaResponse, costs: Busines
   return earningsCents(homes, price, area, costs)
 }
 
-function chooseAction(area: AreaResponse, expectedHomes: number, costs: BusinessCosts, rates: PlatformRates): Action {
-  if (expectedHomes >= costs.minHomes) return dayProfitCents(expectedHomes, area, costs) >= 0 ? 'email' : 'wait'
+function chooseAction(
+  area: AreaResponse,
+  expectedHomes: number,
+  costs: BusinessCosts,
+  rates: PlatformRates,
+): Action {
+  if (expectedHomes >= costs.minHomes)
+    return dayProfitCents(expectedHomes, area, costs) >= 0 ? 'email' : 'wait'
   // Flyers can bring homes the email estimate cannot see, so judge paper on a day that just reaches the minimum.
   if (dayProfitCents(costs.minHomes, area, costs) < 0) return 'wait'
   if (area.eligible >= ACTION.someSignups) return 'both'
@@ -102,21 +127,27 @@ function chooseAction(area: AreaResponse, expectedHomes: number, costs: Business
 
 function explain(area: AreaResponse, action: Action, costs: BusinessCosts, rates: PlatformRates): string {
   const away = `${Math.round(area.roundTripMinutes / 2)} minutes away`
-  const people = area.signedUp < PRIVACY_FLOOR ? 'fewer than 5 people signed up' : `${area.signedUp} people signed up`
+  const people =
+    area.signedUp < PRIVACY_FLOOR ? 'fewer than 5 people signed up' : `${area.signedUp} people signed up`
   const start = `${away}, ${people}`
 
   if (action === 'wait') {
-    if (dayProfitCents(costs.minHomes, area, costs) < 0) return `${start}. The drive costs more than ${costs.minHomes} homes would earn.`
-    if (area.flyersHandedOut > 0) return `${start}. Too few sign-ups to fill a day, and flyers there were scanned less than average.`
+    if (dayProfitCents(costs.minHomes, area, costs) < 0)
+      return `${start}. The drive costs more than ${costs.minHomes} homes would earn.`
+    if (area.flyersHandedOut > 0)
+      return `${start}. Too few sign-ups to fill a day, and flyers there were scanned less than average.`
     return `${start}. Too few sign-ups to fill a day, and too far to try flyers first.`
   }
   if (area.signedUp < PRIVACY_FLOOR) {
-    return area.flyersHandedOut === 0 ? `${start}. Close enough to try flyers.` : `${start}, but flyers there are scanned more than average.`
+    return area.flyersHandedOut === 0
+      ? `${start}. Close enough to try flyers.`
+      : `${start}, but flyers there are scanned more than average.`
   }
   if (area.alerted < MIN_ALERTS_TO_COMPARE) return `${start}. Not enough responses yet to compare.`
 
   const times = ratio(ratio(area.engaged, area.alerted), rates.engagement)
-  if (times >= 1.75) return `${start}, and they respond ${times >= 2.5 ? `${Math.round(times)} times` : 'about twice'} as often as average.`
+  if (times >= 1.75)
+    return `${start}, and they respond ${times >= 2.5 ? `${Math.round(times)} times` : 'about twice'} as often as average.`
   if (times >= 1.15) return `${start}, and they respond more often than average.`
   if (times > 0.85) return `${start}, and they respond about as often as average.`
   return `${start}, but they respond less often than average.`
@@ -132,7 +163,11 @@ export function rankAreas(areas: AreaResponse[], costs: BusinessCosts): RankedAr
       const expectedHomes = Math.min(costs.homesPerDay, area.eligible * engagementRate * joinRate)
       const action = chooseAction(area, expectedHomes, costs, rates)
       return {
-        ...area, engagementRate, joinRate, expectedHomes, action,
+        ...area,
+        engagementRate,
+        joinRate,
+        expectedHomes,
+        action,
         expectedProfitCents: dayProfitCents(expectedHomes, area, costs),
         reason: explain(area, action, costs, rates),
       }
@@ -149,30 +184,65 @@ const isHidden = (count: number) => count > 0 && count < PRIVACY_FLOOR
  * Homes expected and earnings would let someone work back to a small count, so they go when it goes.
  * Rates come from every company's blocks, so they are shown without the counts behind them.
  */
-export function rankingSteps(area: RankedArea, costs: Pick<BusinessCosts, 'homesPerDay'>): [label: string, text: string][] {
+export function rankingSteps(
+  area: RankedArea,
+  costs: Pick<BusinessCosts, 'homesPerDay'>,
+): [label: string, text: string][] {
   const { signedUp, eligible, alerted, engaged, engagementRate, joinRate, expectedHomes } = area
-  const drive: [string, string] = ['Drive', `${Math.round(area.roundTripMinutes / 2)} minutes each way. You pay for it once, however many homes you serve.`]
+  const drive: [string, string] = [
+    'Drive',
+    `${Math.round(area.roundTripMinutes / 2)} minutes each way. You pay for it once, however many homes you serve.`,
+  ]
   if (signedUp < PRIVACY_FLOOR) {
     return [
       ['Who can be emailed', 'Fewer than 5 people signed up, so we do not show counts or rates.'],
-      ['How often they respond', 'There is little to go on, so this neighborhood starts near the average of all of them.'],
+      [
+        'How often they respond',
+        'There is little to go on, so this neighborhood starts near the average of all of them.',
+      ],
       drive,
     ]
   }
 
-  const canCount = !isHidden(eligible), canRate = !isHidden(alerted)
+  const canCount = !isHidden(eligible),
+    canRate = !isHidden(alerted)
   const steps: [string, string][] = [
-    ['Who can be emailed', eligible === signedUp ? `All ${signedUp} people signed up.` : `${canCount ? eligible : 'Fewer than 5'} of the ${signedUp} people signed up. The others want another service, were emailed a lot lately, or are booked that week.`],
-    ['How often they respond', !canRate ? 'Few alerts sent so far, so it starts near the average.'
-      : alerted === 0 ? `No alerts sent yet, so it starts at the average, ${percent(engagementRate)}.` : `${percent(engagementRate)} of alerts. A short history is pulled toward the average.`],
-    ['How often those join', !canRate ? 'Too few to say, so it starts near the average.'
-      : engaged === 0 ? `No responses yet, so it starts at the average, ${percent(joinRate)}.` : `${percent(joinRate)} of people who respond, worked out the same way.`],
+    [
+      'Who can be emailed',
+      eligible === signedUp
+        ? `All ${signedUp} people signed up.`
+        : `${canCount ? eligible : 'Fewer than 5'} of the ${signedUp} people signed up. The others want another service, were emailed a lot lately, or are booked that week.`,
+    ],
+    [
+      'How often they respond',
+      !canRate
+        ? 'Few alerts sent so far, so it starts near the average.'
+        : alerted === 0
+          ? `No alerts sent yet, so it starts at the average, ${percent(engagementRate)}.`
+          : `${percent(engagementRate)} of alerts. A short history is pulled toward the average.`,
+    ],
+    [
+      'How often those join',
+      !canRate
+        ? 'Too few to say, so it starts near the average.'
+        : engaged === 0
+          ? `No responses yet, so it starts at the average, ${percent(joinRate)}.`
+          : `${percent(joinRate)} of people who respond, worked out the same way.`,
+    ],
   ]
   if (canCount && canRate) {
     const isCapped = expectedHomes >= costs.homesPerDay
     steps.push(
-      ['Homes expected', isCapped ? `${costs.homesPerDay}, the most you serve in a day.` : `${eligible} people x ${percent(engagementRate)} x ${percent(joinRate)} = about ${expectedHomes.toFixed(1)}.`],
-      ['What the day earns', `${area.expectedProfitCents < 0 ? 'A loss of about' : 'About'} $${Math.abs(Math.round(area.expectedProfitCents / 100))} after paying the crew. This is what we rank by.`],
+      [
+        'Homes expected',
+        isCapped
+          ? `${costs.homesPerDay}, the most you serve in a day.`
+          : `${eligible} people x ${percent(engagementRate)} x ${percent(joinRate)} = about ${expectedHomes.toFixed(1)}.`,
+      ],
+      [
+        'What the day earns',
+        `${area.expectedProfitCents < 0 ? 'A loss of about' : 'About'} $${Math.abs(Math.round(area.expectedProfitCents / 100))} after paying the crew. This is what we rank by.`,
+      ],
     )
   } else steps.push(['Homes expected', 'Hidden, because it would reveal a count under 5.'])
   return [...steps, drive]

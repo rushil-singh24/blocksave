@@ -35,7 +35,9 @@ test('the guided tour tells the whole story, and the ranking learns', async ({ p
     await expect(phone.getByRole('heading', { level: 1 })).toContainText('Sherbrook Street')
     await expect(phone.locator('main')).toContainText('already booked at 1 home nearby')
     expect(await phone.content()).not.toMatch(/Joan|Whitfield/)
-    expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
+      0,
+    )
   })
 
   await next()
@@ -152,16 +154,26 @@ test('after stopping all emails, ticking the box is not enough to start them aga
   expect(problems).toEqual([])
 })
 
-test('behind a secure proxy like Render’s, a button changes the page without a full reload', async ({ page }) => {
-  await page.route((url) => url.port === '3199', (route) => route.continue({ headers: { ...route.request().headers(), 'x-forwarded-proto': 'https' } }))
+test('behind a secure proxy like Render’s, a button changes the page without a full reload', async ({
+  page,
+}) => {
+  await page.route(
+    (url) => url.port === '3199',
+    (route) => route.continue({ headers: { ...route.request().headers(), 'x-forwarded-proto': 'https' } }),
+  )
   await page.goto('/sign-in')
-  await page.evaluate(() => { document.documentElement.dataset.kept = 'yes' })
+  await page.evaluate(() => {
+    document.documentElement.dataset.kept = 'yes'
+  })
   await page.getByRole('button', { name: 'Try as Maria' }).click()
   await expect(place(page, 'Sherbrook')).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('data-kept', 'yes')
 })
 
-test('joining works even when the button is pressed before the page has finished loading', async ({ page, browser }) => {
+test('joining works even when the button is pressed before the page has finished loading', async ({
+  page,
+  browser,
+}) => {
   await page.goto('/sign-in')
   await page.getByRole('button', { name: 'Try as Maria' }).click()
   await page.getByRole('link', { name: 'Open a block around this job' }).click()

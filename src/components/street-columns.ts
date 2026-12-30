@@ -15,10 +15,16 @@ export function streetColumns(prices: PriceLevel[]): StreetColumn[] {
   const least = prices.length * 0.04 * longest
   const weights = ranges.map((r) => Math.max(r.to - r.from + 1, least))
   const total = weights.reduce((sum, w) => sum + w, 0)
-  return ranges.map((r, i) => ({ ...r, weight: weights[i]!, share: weights[i]! / total, homes: Array.from({ length: r.to - r.from + 1 }, (_, k) => r.from + k) }))
+  return ranges.map((r, i) => ({
+    ...r,
+    weight: weights[i]!,
+    share: weights[i]! / total,
+    homes: Array.from({ length: r.to - r.from + 1 }, (_, k) => r.from + k),
+  }))
 }
 
-export const columnTemplate = (columns: StreetColumn[]) => columns.map((c) => `minmax(0, ${c.weight.toFixed(3)}fr)`).join(' ')
+export const columnTemplate = (columns: StreetColumn[]) =>
+  columns.map((c) => `minmax(0, ${c.weight.toFixed(3)}fr)`).join(' ')
 
 /** Where the middle of a house stands, from 0 to 1 along the street. */
 export function houseCenter(columns: StreetColumn[], home: number): number {

@@ -25,8 +25,14 @@ export interface PriceLevel {
 export const RANGE_STARTS = [1, 2, 3, 5, 8] as const
 
 /** Crew time avoided by serving `homes` in one trip instead of one trip each: driving, and setting up once. */
-export function savedMinutes(homes: number, input: Pick<PricingInput, 'roundTripMinutes' | 'hopMinutes' | 'setupMinutesSaved'>): number {
-  return Math.max(0, homes - 1) * (Math.max(0, input.roundTripMinutes - input.hopMinutes) + (input.setupMinutesSaved ?? 0))
+export function savedMinutes(
+  homes: number,
+  input: Pick<PricingInput, 'roundTripMinutes' | 'hopMinutes' | 'setupMinutesSaved'>,
+): number {
+  return (
+    Math.max(0, homes - 1) *
+    (Math.max(0, input.roundTripMinutes - input.hopMinutes) + (input.setupMinutesSaved ?? 0))
+  )
 }
 
 /** Discount for each home, rounded down to a whole dollar. */
@@ -42,7 +48,10 @@ export function priceCents(homes: number, input: PricingInput): number {
   let price = Math.max(input.lowestPriceCents, input.basePriceCents)
   for (const size of RANGE_STARTS) {
     if (size > Math.max(1, homes)) break
-    const discounted = Math.max(input.lowestPriceCents, input.basePriceCents - discountPerHomeCents(size, input))
+    const discounted = Math.max(
+      input.lowestPriceCents,
+      input.basePriceCents - discountPerHomeCents(size, input),
+    )
     // Never above the price of the range before, because homeowners are promised it only drops.
     price = Math.min(price, Math.max(discounted, size > 1 ? worthwhileCents(size, price, input) : 0))
   }
@@ -52,7 +61,9 @@ export function priceCents(homes: number, input: PricingInput): number {
 /** The lowest whole-dollar price at which `homes` earn at least as much as one home fewer did at `previousCents`. */
 function worthwhileCents(homes: number, previousCents: number, input: PricingInput): number {
   if (input.minutesPerJob === undefined) return 0
-  const oneMoreHome = (input.crewCostPerHourCents / 60) * (input.minutesPerJob + input.hopMinutes - (input.setupMinutesSaved ?? 0))
+  const oneMoreHome =
+    (input.crewCostPerHourCents / 60) *
+    (input.minutesPerJob + input.hopMinutes - (input.setupMinutesSaved ?? 0))
   return Math.ceil(((homes - 1) * previousCents + oneMoreHome) / homes / 100 - 1e-9) * 100
 }
 
@@ -87,7 +98,11 @@ export const rangeStarts = (maxHomes: number) => RANGE_STARTS.filter((start) => 
 /** Replaces suggested prices with the owner's own, one per range start. Returns a message when they break a promise we make to homeowners. */
 export function withOwnPrices(suggested: PriceLevel[], ownCents: number[]): PriceLevel[] | string {
   const starts = rangeStarts(suggested.length)
-  if (ownCents.length !== starts.length || ownCents.some((c) => !Number.isInteger(c) || c < 100)) return 'Enter a price of at least $1 for every range.'
+  if (ownCents.length !== starts.length || ownCents.some((c) => !Number.isInteger(c) || c < 100))
+    return 'Enter a price of at least $1 for every range.'
   if (ownCents.some((c, i) => i > 0 && c > ownCents[i - 1]!)) return 'Prices cannot go up as more homes join.'
-  return suggested.map((p) => ({ ...p, priceCents: ownCents[starts.findLastIndex((start) => start <= p.homes)]! }))
+  return suggested.map((p) => ({
+    ...p,
+    priceCents: ownCents[starts.findLastIndex((start) => start <= p.homes)]!,
+  }))
 }

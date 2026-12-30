@@ -4,8 +4,12 @@ import { parseEnv } from './env-schema'
 describe('parseEnv', () => {
   it('runs in demo mode with nothing set, or with blank lines from .env.example', () => {
     expect(parseEnv({}).mode).toBe('demo')
-    expect(parseEnv({ KLAVIYO_API_KEY: '', EMAIL_ALLOWLIST: '', APP_URL: '', AUTH_SECRET: '' })).toMatchObject({
-      mode: 'demo', emailAllowlist: [], appUrl: 'http://localhost:3000',
+    expect(
+      parseEnv({ KLAVIYO_API_KEY: '', EMAIL_ALLOWLIST: '', APP_URL: '', AUTH_SECRET: '' }),
+    ).toMatchObject({
+      mode: 'demo',
+      emailAllowlist: [],
+      appUrl: 'http://localhost:3000',
     })
   })
   it('goes live with a key and normalizes the allowlist', () => {
@@ -15,7 +19,11 @@ describe('parseEnv', () => {
   })
   it('never prints a rejected key', () => {
     expect(() => parseEnv({ KLAVIYO_API_KEY: 'super-secret' })).toThrow(/KLAVIYO_API_KEY/)
-    try { parseEnv({ KLAVIYO_API_KEY: 'super-secret' }) } catch (e) { expect(String(e)).not.toContain('super-secret') }
+    try {
+      parseEnv({ KLAVIYO_API_KEY: 'super-secret' })
+    } catch (e) {
+      expect(String(e)).not.toContain('super-secret')
+    }
   })
   it('requires a real auth secret on a public address but not on Wi-Fi', () => {
     expect(() => parseEnv({ APP_URL: 'https://blocksave.example' })).toThrow(/AUTH_SECRET/)

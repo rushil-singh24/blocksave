@@ -11,6 +11,6 @@ services:
       - key: NODE_VERSION
         value: 24
       - key: PUBLIC_DEMO
-        value: "1"
+        value: '1'
       - key: AUTH_SECRET
         generateValue: true

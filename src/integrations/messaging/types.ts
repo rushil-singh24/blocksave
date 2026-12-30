@@ -84,11 +84,15 @@ export class OptedOut extends Error {
   }
 }
 
-export const isAllowed = (email: string, allowlist: readonly string[]) => allowlist.includes(email.trim().toLowerCase())
+export const isAllowed = (email: string, allowlist: readonly string[]) =>
+  allowlist.includes(email.trim().toLowerCase())
 
 /** Worth trying again later: rate limits, timeouts and server errors. */
 export class RetryLater extends Error {
-  constructor(message: string, readonly afterMs?: number) {
+  constructor(
+    message: string,
+    readonly afterMs?: number,
+  ) {
     super(message)
   }
 }

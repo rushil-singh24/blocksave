@@ -32,24 +32,51 @@ const reload = (d: Deal) => ownedDeal(db, shop.id, d.id)!
 /** A block that four simulated neighbors joined, past its cutoff. */
 async function confirmed(windowEnd = '16:00'): Promise<Deal> {
   const serviceDate = planningDate(db, shop.id)
-  const d = await publishDeal(db, estimateProvider, site, shop, { areaId: SHERBROOK, serviceDate, windowStart: '09:00', windowEnd, minHomes: 3, maxHomes: 8, cutoffDate: addDays(serviceDate, -2), customerShare: 0.7 })
+  const d = await publishDeal(db, estimateProvider, site, shop, {
+    areaId: SHERBROOK,
+    serviceDate,
+    windowStart: '09:00',
+    windowEnd,
+    minHomes: 3,
+    maxHomes: 8,
+    cutoffDate: addDays(serviceDate, -2),
+    customerShare: 0.7,
+  })
   await drainOutbox(db, demoGateway(db))
   await simulateNeighbors(db, demoGateway(db), site, d.id)
   closeDueDeals(db, site, new Date(d.cutoffAt.getTime() + 1))
   return reload(d)
 }
-const completedEvents = (d: Deal) => db.select().from(s.outbox).where(and(eq(s.outbox.metric, METRICS.jobCompleted), eq(s.outbox.dealId, d.id))).all()
+const completedEvents = (d: Deal) =>
+  db
+    .select()
+    .from(s.outbox)
+    .where(and(eq(s.outbox.metric, METRICS.jobCompleted), eq(s.outbox.dealId, d.id)))
+    .all()
 
 describe('completing a block', () => {
   it('marks the ticked homes, closes the block and queues one event for each', async () => {
     const d = await confirmed()
     const joins = activeJoins(db, d.id)
     expect(joins).toHaveLength(4)
-    expect(completeDeal(db, site, shop.id, d.id, joins.slice(0, 3).map((j) => j.id))).toEqual({ ok: true, served: 3 })
+    expect(
+      completeDeal(
+        db,
+        site,
+        shop.id,
+        d.id,
+        joins.slice(0, 3).map((j) => j.id),
+      ),
+    ).toEqual({ ok: true, served: 3 })
     expect(reload(d).state).toBe('completed')
     expect(activeJoins(db, d.id).map((j) => j.servedAt !== null)).toEqual([true, true, true, false])
     const sent = completedEvents(d)
-    expect(sent.map((e) => e.id).sort()).toEqual(joins.slice(0, 3).map((j) => `job-completed:${j.id}`).sort())
+    expect(sent.map((e) => e.id).sort()).toEqual(
+      joins
+        .slice(0, 3)
+        .map((j) => `job-completed:${j.id}`)
+        .sort(),
+    )
     expect(sent.every((e) => e.properties.email_ok === true && e.properties.homes_served === 3)).toBe(true)
     for (const j of joins) expect(JSON.stringify(sent)).not.toContain(j.address)
   })
@@ -67,7 +94,12 @@ describe('completing a block', () => {
     const ids = activeJoins(db, d.id).map((j) => j.id)
     expect(completeDeal(db, site, 'someone-else', d.id, ids)).toEqual({ ok: false, reason: 'not_found' })
     expect(completeDeal(db, site, shop.id, d.id, [])).toEqual({ ok: false, reason: 'nobody' })
-    const elsewhere = db.select().from(s.dealJoin).where(eq(s.dealJoin.dealId, `demo-deal-${SHERBROOK}-0`)).all().map((j) => j.id)
+    const elsewhere = db
+      .select()
+      .from(s.dealJoin)
+      .where(eq(s.dealJoin.dealId, `demo-deal-${SHERBROOK}-0`))
+      .all()
+      .map((j) => j.id)
     expect(completeDeal(db, site, shop.id, d.id, elsewhere)).toEqual({ ok: false, reason: 'nobody' })
     expect(reload(d).state).toBe('confirmed')
     expect(completedEvents(d)).toHaveLength(0)
@@ -77,9 +109,15 @@ describe('completing a block', () => {
     const ids = activeJoins(db, d.id).map((j) => j.id)
     db.update(s.deal).set({ isSimulated: false }).where(eq(s.deal.id, d.id)).run()
     const at = (date: string) => localTime(date, '08:00')
-    expect(completeDeal(db, site, shop.id, d.id, ids, at(addDays(d.serviceDate, -1)))).toEqual({ ok: false, reason: 'not_ready' })
+    expect(completeDeal(db, site, shop.id, d.id, ids, at(addDays(d.serviceDate, -1)))).toEqual({
+      ok: false,
+      reason: 'not_ready',
+    })
     db.update(s.deal).set({ state: 'open' }).where(eq(s.deal.id, d.id)).run()
-    expect(completeDeal(db, site, shop.id, d.id, ids, at(d.serviceDate))).toEqual({ ok: false, reason: 'not_ready' })
+    expect(completeDeal(db, site, shop.id, d.id, ids, at(d.serviceDate))).toEqual({
+      ok: false,
+      reason: 'not_ready',
+    })
     db.update(s.deal).set({ state: 'confirmed' }).where(eq(s.deal.id, d.id)).run()
     expect(completeDeal(db, site, shop.id, d.id, ids, at(d.serviceDate))).toEqual({ ok: true, served: 4 })
   })
@@ -89,9 +127,16 @@ describe('after completing early', () => {
   it('keeps the week booked, so the neighborhood does not fall in the ranking', async () => {
     const d = await confirmed()
     await syncEngagement(db, demoGateway(db), estimateProvider)
-    const rank = async () => (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!.rank
+    const rank = async () =>
+      (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!.rank
     const before = await rank()
-    completeDeal(db, site, shop.id, d.id, activeJoins(db, d.id).map((j) => j.id))
+    completeDeal(
+      db,
+      site,
+      shop.id,
+      d.id,
+      activeJoins(db, d.id).map((j) => j.id),
+    )
     expect(planningDate(db, shop.id)).not.toBe(d.serviceDate)
     expect(await rank()).toBe(before)
   })
@@ -112,10 +157,18 @@ describe('the route', () => {
     const d = await confirmed()
     const joins = activeJoins(db, d.id)
     expect(planBlock(shop, { windowStart: '09:00', windowEnd: '11:30' }, joins)!.runsLate).toBe(true)
-    expect(planBlock(shop, { windowStart: '22:00', windowEnd: '23:59' }, joins)!.lastJobEnds).toMatch(/^12:\d\d AM$/)
+    expect(planBlock(shop, { windowStart: '22:00', windowEnd: '23:59' }, joins)!.lastJobEnds).toMatch(
+      /^12:\d\d AM$/,
+    )
   })
   it('writes durations plainly', () => {
-    expect([0, 45, 60, 119.6, 95].map(showMinutes)).toEqual(['0 min', '45 min', '1 hr', '2 hr', '1 hr 35 min'])
+    expect([0, 45, 60, 119.6, 95].map(showMinutes)).toEqual([
+      '0 min',
+      '45 min',
+      '1 hr',
+      '2 hr',
+      '1 hr 35 min',
+    ])
   })
 })
 
@@ -123,11 +176,26 @@ describe('results', () => {
   it('expects the minimum before anyone joins, then counts only homes served', async () => {
     const d = await confirmed()
     const joins = activeJoins(db, d.id)
-    expect(blockResults(db, { ...d, state: 'open', minHomes: 6 })).toMatchObject({ isFinal: false, homesJoined: 4, figures: { homes: 6 } })
-    completeDeal(db, site, shop.id, d.id, joins.slice(0, 2).map((j) => j.id))
+    expect(blockResults(db, { ...d, state: 'open', minHomes: 6 })).toMatchObject({
+      isFinal: false,
+      homesJoined: 4,
+      figures: { homes: 6 },
+    })
+    completeDeal(
+      db,
+      site,
+      shop.id,
+      d.id,
+      joins.slice(0, 2).map((j) => j.id),
+    )
     const { isFinal, homesJoined, figures, channels } = blockResults(db, reload(d))
     expect([isFinal, homesJoined, figures.homes]).toEqual([true, 4, 2])
-    expect(channels).toEqual([{ channel: 'email', homes: 2 }, { channel: 'flyer', homes: 0 }, { channel: 'link', homes: 0 }, { channel: 'customer', homes: 0 }])
+    expect(channels).toEqual([
+      { channel: 'email', homes: 2 },
+      { channel: 'flyer', homes: 0 },
+      { channel: 'link', homes: 0 },
+      { channel: 'customer', homes: 0 },
+    ])
   })
   it('says how the neighborhood changed once responses are read back', async () => {
     const d = await confirmed()
@@ -141,16 +209,29 @@ describe('results', () => {
 describe('email against flyers', () => {
   const here = () => channelsByArea(db, shop.id).find((a) => a.areaId === SHERBROOK)!
   it('adds up this business only', () => {
-    expect(here()).toMatchObject({ alerts: 13, emailJoins: 3, flyers: 100, flyerScans: 7, flyerJoins: 0, verdict: 'email' })
+    expect(here()).toMatchObject({
+      alerts: 13,
+      emailJoins: 3,
+      flyers: 100,
+      flyerScans: 7,
+      flyerJoins: 0,
+      verdict: 'email',
+    })
     expect(channelsByArea(db, 'someone-else')).toEqual([])
   })
   it('never returns a count of 1 to 4 alerts, alone or inside a total', async () => {
     const d = await confirmed()
     expect(here().alerts).toBe(26)
-    const alerts = db.select().from(s.outbox).where(and(eq(s.outbox.metric, METRICS.crewNearby), eq(s.outbox.dealId, d.id))).all()
+    const alerts = db
+      .select()
+      .from(s.outbox)
+      .where(and(eq(s.outbox.metric, METRICS.crewNearby), eq(s.outbox.dealId, d.id)))
+      .all()
     for (const e of alerts.slice(3)) db.delete(s.outbox).where(eq(s.outbox.id, e.id)).run()
     expect(here()).toMatchObject({ alerts: 13, emailJoins: 3 })
-    db.delete(s.outbox).where(eq(s.outbox.dealId, `demo-deal-${SHERBROOK}-0`)).run()
+    db.delete(s.outbox)
+      .where(eq(s.outbox.dealId, `demo-deal-${SHERBROOK}-0`))
+      .run()
     expect(here()).toMatchObject({ alerts: null, emailJoins: 0, verdict: 'not_enough' })
   })
 })

@@ -27,14 +27,31 @@ interface Props {
   exampleAddress?: string
 }
 
-export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, shop, cutoff, updatesText, alertsText, exampleAddress }: Props) {
+export function JoinForm({
+  slug,
+  via,
+  token,
+  code,
+  isKnown,
+  joinPriceCents,
+  shop,
+  cutoff,
+  updatesText,
+  alertsText,
+  exampleAddress,
+}: Props) {
   const [problem, action, pending] = useActionState(joinAction, null)
 
   useEffect(() => {
     const visit = `${slug}:${via}`
     if (reported.has(visit)) return
     reported.add(visit)
-    void fetch('/api/visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, via, token, code }), keepalive: true }).catch(() => undefined)
+    void fetch('/api/visits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, via, token, code }),
+      keepalive: true,
+    }).catch(() => undefined)
   }, [slug, via, token, code])
 
   return (
@@ -48,16 +65,49 @@ export function JoinForm({ slug, via, token, code, isKnown, joinPriceCents, shop
         <p>You have already signed up, so we have your address. {shop} sees it only once you join.</p>
       ) : (
         <>
-          <Field label="Your name" name="name" autoComplete="name" required defaultValue={problem?.values?.name} error={problem?.errors?.name?.[0]} />
-          <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={problem?.values?.email} error={problem?.errors?.email?.[0]} />
-          <Field label="Street address" name="address" autoComplete="street-address" required hint={exampleAddress ? `For this demo, type ${exampleAddress}.` : 'With city and zip code. Only this business will see it.'} defaultValue={problem?.values?.address} error={problem?.errors?.address?.[0]} />
+          <Field
+            label="Your name"
+            name="name"
+            autoComplete="name"
+            required
+            defaultValue={problem?.values?.name}
+            error={problem?.errors?.name?.[0]}
+          />
+          <Field
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            defaultValue={problem?.values?.email}
+            error={problem?.errors?.email?.[0]}
+          />
+          <Field
+            label="Street address"
+            name="address"
+            autoComplete="street-address"
+            required
+            hint={
+              exampleAddress
+                ? `For this demo, type ${exampleAddress}.`
+                : 'With city and zip code. Only this business will see it.'
+            }
+            defaultValue={problem?.values?.address}
+            error={problem?.errors?.address?.[0]}
+          />
           <div className="space-y-2">
-            <Checkbox name="wantsUpdates" defaultChecked={problem?.values?.wantsUpdates}>{updatesText}</Checkbox>
-            <Checkbox name="wantsAlerts" defaultChecked={problem?.values?.wantsAlerts}>{alertsText}</Checkbox>
+            <Checkbox name="wantsUpdates" defaultChecked={problem?.values?.wantsUpdates}>
+              {updatesText}
+            </Checkbox>
+            <Checkbox name="wantsAlerts" defaultChecked={problem?.values?.wantsAlerts}>
+              {alertsText}
+            </Checkbox>
           </div>
         </>
       )}
-      <Button look="main" type="submit" disabled={pending} className="w-full">{pending ? 'Joining' : `Join for ${money(joinPriceCents)}`}</Button>
+      <Button look="main" type="submit" disabled={pending} className="w-full">
+        {pending ? 'Joining' : `Join for ${money(joinPriceCents)}`}
+      </Button>
       <ul className="list-disc space-y-1 pl-5">
         <li>Joining is free. Nothing is charged here.</li>
         <li>You pay {shop} directly, after the work is done.</li>

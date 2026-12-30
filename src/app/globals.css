@@ -46,13 +46,17 @@
 
 @layer base {
   /* Keeps whatever has keyboard focus clear of the bar at the bottom. */
-  html { scroll-padding-bottom: 4rem; }
+  html {
+    scroll-padding-bottom: 4rem;
+  }
   body {
     background: var(--color-fog);
     color: var(--color-asphalt);
     font-family: var(--font-sans);
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     font-family: var(--font-sign);
     font-weight: 800;
     letter-spacing: -0.015em;
@@ -65,7 +69,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
@@ -76,16 +82,30 @@
   body:has([data-print-sheet]) {
     padding: 0;
     background: none;
-    > header { display: none; }
-    > main { max-width: none; margin: 0; padding: 0; }
+    > header {
+      display: none;
+    }
+    > main {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
   }
 }
 
 /* Room to scroll the end of the page clear of the tour card. */
 @media screen {
-  body:has([data-tour]) { padding-bottom: 22rem; }
-  html:has([data-tour]) { scroll-padding-bottom: 22rem; }
+  body:has([data-tour]) {
+    padding-bottom: 22rem;
+  }
+  html:has([data-tour]) {
+    scroll-padding-bottom: 22rem;
+  }
 }
 
 /* The map library removes the outline from its zoom buttons. */
-html .maplibregl-ctrl-group button:focus-visible { outline: 3px solid var(--color-asphalt); outline-offset: -3px; box-shadow: none; }
+html .maplibregl-ctrl-group button:focus-visible {
+  outline: 3px solid var(--color-asphalt);
+  outline-offset: -3px;
+  box-shadow: none;
+}

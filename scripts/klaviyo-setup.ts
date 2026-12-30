@@ -6,12 +6,16 @@ import { parseEnv } from '../src/server/env-schema'
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 const { klaviyoApiKey } = parseEnv(process.env)
 if (!klaviyoApiKey) {
-  console.error('Add KLAVIYO_API_KEY to .env.local first. Without a key the app runs in demo mode and needs no setup.')
+  console.error(
+    'Add KLAVIYO_API_KEY to .env.local first. Without a key the app runs in demo mode and needs no setup.',
+  )
   process.exit(1)
 }
 try {
   await setUpKlaviyo(klaviyoClient(klaviyoApiKey, 6), (line) => console.log(line))
-  console.log('\nDone. New flows are drafts and send nothing until you turn them on. See docs/klaviyo-setup.md.')
+  console.log(
+    '\nDone. New flows are drafts and send nothing until you turn them on. See docs/klaviyo-setup.md.',
+  )
 } catch (error) {
   console.error(readError(error).message)
   process.exit(1)

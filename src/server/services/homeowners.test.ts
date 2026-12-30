@@ -2,14 +2,34 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addDays } from '@/domain/dates'
 import { demoGateway } from '@/integrations/messaging/demo'
-import { METRICS, NotAllowed, RetryLater, SUBSCRIBE, UNSUBSCRIBE, type MessagingGateway } from '@/integrations/messaging/types'
+import {
+  METRICS,
+  NotAllowed,
+  RetryLater,
+  SUBSCRIBE,
+  UNSUBSCRIBE,
+  type MessagingGateway,
+} from '@/integrations/messaging/types'
 import { estimateProvider } from '@/integrations/routing/provider'
 import { migrateDatabase, openDatabase, type Db } from '../db/client'
 import * as s from '../db/schema'
 import { seedDemo } from '../demo/seed'
 import { activeJoins, publishDeal } from './deals'
 import {
-  alertStatus, blocksFor, createHomeowner, joinByLink, leaveBlock, pauseAlerts, pauseInput, servicesFor, servicesInput, setServices, signupInput, startAlerts, stopAlerts, type NewHome,
+  alertStatus,
+  blocksFor,
+  createHomeowner,
+  joinByLink,
+  leaveBlock,
+  pauseAlerts,
+  pauseInput,
+  servicesFor,
+  servicesInput,
+  setServices,
+  signupInput,
+  startAlerts,
+  stopAlerts,
+  type NewHome,
 } from './homeowners'
 import { planningDate, type Business } from './insights'
 import { ALERT_CONSENT, joinDeal } from './joins'
@@ -29,29 +49,65 @@ beforeEach(async () => {
   migrateDatabase(db)
   await seedDemo(db)
   shop = db.select().from(s.business).get()!
-  home = { name: 'Pat Lee', email: 'pat@example.com', address: '9002 Sherbrook Street', services: ['gutter-cleaning', 'lawn-care'], wantsAlerts: true, place: (await locate(db, '9002 Sherbrook Street'))! }
+  home = {
+    name: 'Pat Lee',
+    email: 'pat@example.com',
+    address: '9002 Sherbrook Street',
+    services: ['gutter-cleaning', 'lawn-care'],
+    wantsAlerts: true,
+    place: (await locate(db, '9002 Sherbrook Street'))!,
+  }
 })
 
 const person = (id = DEV) => db.select().from(s.homeowner).where(eq(s.homeowner.id, id)).get()!
-const create = (over: Partial<NewHome> = {}) => createHomeowner(db, { ...home, ...over }, { passwordHash: 'hash' })
+const create = (over: Partial<NewHome> = {}) =>
+  createHomeowner(db, { ...home, ...over }, { passwordHash: 'hash' })
 const created = (over: Partial<NewHome> = {}) => {
   const result = create(over)
   if (!result.ok) throw new Error(result.reason)
   return person(result.homeownerId)
 }
-const choices = (homeownerId: string) => db.select().from(s.outbox).where(eq(s.outbox.homeownerId, homeownerId)).all().filter((e) => [SUBSCRIBE, UNSUBSCRIBE].includes(e.metric))
-const history = (homeownerId: string) => db.select().from(s.consent).where(eq(s.consent.homeownerId, homeownerId)).all().map(({ granted, textVersion, source }) => ({ granted, textVersion, source }))
-const counts = () => [s.user, s.account, s.homeowner, s.homeownerService, s.consent, s.outbox].map((t) => db.select().from(t).all().length)
+const choices = (homeownerId: string) =>
+  db
+    .select()
+    .from(s.outbox)
+    .where(eq(s.outbox.homeownerId, homeownerId))
+    .all()
+    .filter((e) => [SUBSCRIBE, UNSUBSCRIBE].includes(e.metric))
+const history = (homeownerId: string) =>
+  db
+    .select()
+    .from(s.consent)
+    .where(eq(s.consent.homeownerId, homeownerId))
+    .all()
+    .map(({ granted, textVersion, source }) => ({ granted, textVersion, source }))
+const counts = () =>
+  [s.user, s.account, s.homeowner, s.homeownerService, s.consent, s.outbox].map(
+    (t) => db.select().from(t).all().length,
+  )
 const publish = (areaId = SHERBROOK) => {
   const serviceDate = planningDate(db, shop.id)
-  return publishDeal(db, estimateProvider, site, shop, { areaId, serviceDate, windowStart: '09:00', windowEnd: '16:00', minHomes: 3, maxHomes: 8, cutoffDate: addDays(serviceDate, -2), customerShare: 0.7 })
+  return publishDeal(db, estimateProvider, site, shop, {
+    areaId,
+    serviceDate,
+    windowStart: '09:00',
+    windowEnd: '16:00',
+    minHomes: 3,
+    maxHomes: 8,
+    cutoffDate: addDays(serviceDate, -2),
+    customerShare: 0.7,
+  })
 }
 
 describe('signing up', () => {
   it('saves the account, home, services and consent, and asks Klaviyo to subscribe', () => {
     const pat = created()
     expect(pat).toMatchObject({ areaId: SHERBROOK, alertsOn: true, isSimulated: false })
-    expect(db.select().from(s.user).where(eq(s.user.id, pat.userId!)).get()).toMatchObject({ role: 'homeowner', email: 'pat@example.com', emailVerified: false })
+    expect(db.select().from(s.user).where(eq(s.user.id, pat.userId!)).get()).toMatchObject({
+      role: 'homeowner',
+      email: 'pat@example.com',
+      emailVerified: false,
+    })
     expect(servicesFor(db, pat.id).sort()).toEqual(['gutter-cleaning', 'lawn-care'])
     expect(history(pat.id)).toEqual([{ granted: true, textVersion: ALERT_CONSENT.version, source: 'signup' }])
     expect(choices(pat.id).map((c) => c.metric)).toEqual([SUBSCRIBE])
@@ -60,7 +116,9 @@ describe('signing up', () => {
   it('allows an account without consent, which gets no alerts', () => {
     const pat = created({ wantsAlerts: false })
     expect([alertStatus(pat), history(pat.id), choices(pat.id)]).toEqual(['off', [], []])
-    expect(eligibleHomeowners(db, shop.service, planningDate(db, shop.id)).map((p) => p.id)).not.toContain(pat.id)
+    expect(eligibleHomeowners(db, shop.service, planningDate(db, shop.id)).map((p) => p.id)).not.toContain(
+      pat.id,
+    )
   })
   it('refuses an email that already joined a block, and changes nothing about that person', async () => {
     const d = await publish()
@@ -69,7 +127,11 @@ describe('signing up', () => {
     expect(create()).toEqual({ ok: false, reason: 'email_in_use' })
     expect(createHomeowner(db, home, { userId: 'demo-maria' })).toEqual({ ok: false, reason: 'email_in_use' })
     expect(counts()).toEqual(before)
-    expect(db.select().from(s.homeowner).where(eq(s.homeowner.email, home.email)).get()).toMatchObject({ name: 'Real Pat', userId: null, alertsOn: false })
+    expect(db.select().from(s.homeowner).where(eq(s.homeowner.email, home.email)).get()).toMatchObject({
+      name: 'Real Pat',
+      userId: null,
+      alertsOn: false,
+    })
   })
   it('refuses the email of an existing account, including the demo ones', () => {
     for (const email of ['maria@demo.test', 'dev@demo.test']) expect(create({ email }).ok).toBe(false)
@@ -84,11 +146,33 @@ describe('signing up', () => {
     expect(counts()).toEqual(before)
   })
   it('checks what was typed', () => {
-    const typed = { name: 'Pat', email: 'PAT@Example.com', address: '9002 Sherbrook Street', password: 'long-enough-1', services: ['lawn-care'], wantsAlerts: false }
+    const typed = {
+      name: 'Pat',
+      email: 'PAT@Example.com',
+      address: '9002 Sherbrook Street',
+      password: 'long-enough-1',
+      services: ['lawn-care'],
+      wantsAlerts: false,
+    }
     expect(signupInput.parse(typed).email).toBe('pat@example.com')
-    for (const bad of [{ password: 'short' }, { services: [] }, { services: ['roof-magic'] }, { email: 'pat' }, { address: '' }, { name: ' ' }]) expect(signupInput.safeParse({ ...typed, ...bad }).success).toBe(false)
+    for (const bad of [
+      { password: 'short' },
+      { services: [] },
+      { services: ['roof-magic'] },
+      { email: 'pat' },
+      { address: '' },
+      { name: ' ' },
+    ])
+      expect(signupInput.safeParse({ ...typed, ...bad }).success).toBe(false)
     expect(servicesInput.safeParse(['gutter-cleaning']).success).toBe(true)
-    expect(['14', '30', '90', '15', '', 'x'].map((d) => pauseInput.safeParse(d).success)).toEqual([true, true, true, false, false, false])
+    expect(['14', '30', '90', '15', '', 'x'].map((d) => pauseInput.safeParse(d).success)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ])
   })
 })
 
@@ -105,7 +189,9 @@ describe('the homeowner’s blocks', () => {
     joinDeal(db, site, here.id, { homeownerId: pat.id }, 'email')
     const { nearby, joined } = blocksFor(db, pat)
     expect(nearby).toEqual([])
-    expect(joined).toMatchObject([{ homes: 1, spots: 7, canLeave: true, label: expect.stringContaining('Sherbrook') }])
+    expect(joined).toMatchObject([
+      { homes: 1, spots: 7, canLeave: true, label: expect.stringContaining('Sherbrook') },
+    ])
   })
   it('lets someone leave only their own join, and only while the block is open', async () => {
     const pat = created()
@@ -120,14 +206,26 @@ describe('the homeowner’s blocks', () => {
     expect(blocksFor(db, person()).nearby).toHaveLength(1)
   })
   it('opens a booking only from its own signed link', async () => {
-    const d = await publish(), elsewhere = await publish('420031517003')
+    const d = await publish(),
+      elsewhere = await publish('420031517003')
     const join = joinDeal(db, site, d.id, { ...home, wantsUpdates: false, wantsAlerts: false }, 'link')
     if (!join.ok) throw new Error(join.reason)
-    const secret = site.authSecret, j = joinToken(secret, d.id, join.joinId), h = linkToken(secret, d.id, join.homeownerId)
+    const secret = site.authSecret,
+      j = joinToken(secret, d.id, join.joinId),
+      h = linkToken(secret, d.id, join.homeownerId)
     expect(joinByLink(db, secret, d.id, { j })?.id).toBe(join.joinId)
     expect(joinByLink(db, secret, d.id, { h })?.id).toBe(join.joinId)
     // Each kind of link works only as itself, unaltered, and on its own block.
-    for (const bad of [{}, { h: j }, { j: h }, { j: join.joinId }, { j: `${j}x` }, { j: `${DEV}.${j.split('.')[1]}` }, { h: linkToken(secret, d.id, DEV) }]) expect(joinByLink(db, secret, d.id, bad)).toBeUndefined()
+    for (const bad of [
+      {},
+      { h: j },
+      { j: h },
+      { j: join.joinId },
+      { j: `${j}x` },
+      { j: `${DEV}.${j.split('.')[1]}` },
+      { h: linkToken(secret, d.id, DEV) },
+    ])
+      expect(joinByLink(db, secret, d.id, bad)).toBeUndefined()
     expect(joinByLink(db, secret, elsewhere.id, { j })).toBeUndefined()
     expect(leaveBlock(db, join.homeownerId, join.joinId)).toBe(true)
     expect(joinByLink(db, secret, d.id, { j })).toBeUndefined()
@@ -135,8 +233,14 @@ describe('the homeowner’s blocks', () => {
   it('promises booking emails only to someone who agreed to email', async () => {
     const pat = created({ wantsAlerts: false })
     const d = await publish()
-    expect(joinDeal(db, site, d.id, { homeownerId: pat.id }, 'email')).toMatchObject({ ok: true, willEmail: false })
-    expect(joinDeal(db, site, d.id, { homeownerId: DEV }, 'email')).toMatchObject({ ok: true, willEmail: true })
+    expect(joinDeal(db, site, d.id, { homeownerId: pat.id }, 'email')).toMatchObject({
+      ok: true,
+      willEmail: false,
+    })
+    expect(joinDeal(db, site, d.id, { homeownerId: DEV }, 'email')).toMatchObject({
+      ok: true,
+      willEmail: true,
+    })
   })
 })
 
@@ -161,11 +265,25 @@ describe('email preferences', () => {
     expect(alertStatus(person())).toBe('confirming')
     confirmEmails(db, DEV)
     expect(alertStatus(person())).toBe('on')
-    expect(history(DEV).slice(1)).toEqual([{ granted: false, textVersion: 'stop-button', source: 'preferences' }, { granted: true, textVersion: ALERT_CONSENT.version, source: 'confirm-email' }])
+    expect(history(DEV).slice(1)).toEqual([
+      { granted: false, textVersion: 'stop-button', source: 'preferences' },
+      { granted: true, textVersion: ALERT_CONSENT.version, source: 'confirm-email' },
+    ])
   })
   it('drops an alert that was still waiting when the person said stop', async () => {
     const d = await publish()
-    const alert = () => db.select().from(s.outbox).where(and(eq(s.outbox.homeownerId, DEV), eq(s.outbox.metric, METRICS.crewNearby), eq(s.outbox.dealId, d.id))).all()
+    const alert = () =>
+      db
+        .select()
+        .from(s.outbox)
+        .where(
+          and(
+            eq(s.outbox.homeownerId, DEV),
+            eq(s.outbox.metric, METRICS.crewNearby),
+            eq(s.outbox.dealId, d.id),
+          ),
+        )
+        .all()
     expect(alert()).toHaveLength(1)
     stopAlerts(db, DEV)
     expect(alert()).toHaveLength(0)
@@ -180,15 +298,28 @@ describe('telling Klaviyo about choices', () => {
   beforeEach(() => {
     calls = []
     failure = null
-    const record = async (name: string) => { calls.push(name); if (failure) throw failure }
-    gateway = { ...demoGateway(db), subscribe: () => record('subscribe'), unsubscribe: () => record('unsubscribe'), askToConfirm: () => record('confirm'), send: (e) => record(e.metric) }
+    const record = async (name: string) => {
+      calls.push(name)
+      if (failure) throw failure
+    }
+    gateway = {
+      ...demoGateway(db),
+      subscribe: () => record('subscribe'),
+      unsubscribe: () => record('unsubscribe'),
+      askToConfirm: () => record('confirm'),
+      send: (e) => record(e.metric),
+    }
   })
 
   it('retries a stop after any kind of error, for as long as it takes', async () => {
     stopAlerts(db, DEV)
     for (const [i, error] of [new RetryLater('503'), new Error('401'), new NotAllowed()].entries()) {
       failure = error
-      expect(await drainOutbox(db, gateway, at(i * 31 * MINUTE))).toMatchObject({ retrying: 1, failed: 0, blocked: 0 })
+      expect(await drainOutbox(db, gateway, at(i * 31 * MINUTE))).toMatchObject({
+        retrying: 1,
+        failed: 0,
+        blocked: 0,
+      })
     }
     db.update(s.outbox).set({ attempts: 500 }).where(eq(s.outbox.metric, UNSUBSCRIBE)).run()
     expect((await drainOutbox(db, gateway, at(3 * 31 * MINUTE))).retrying).toBe(1)
@@ -239,8 +370,17 @@ describe('telling Klaviyo about choices', () => {
   it.each(['succeeds', 'fails'])('holds a stop until a Subscribe already on its way %s', async (ending) => {
     const pat = created()
     let finish = () => {}
-    const onItsWay = new Promise<void>((resolve, reject) => { finish = ending === 'succeeds' ? resolve : () => reject(new RetryLater('timeout')) })
-    const slow = { ...gateway, subscribe: async () => { calls.push('subscribe'); await onItsWay; calls.push('subscribe ended') } }
+    const onItsWay = new Promise<void>((resolve, reject) => {
+      finish = ending === 'succeeds' ? resolve : () => reject(new RetryLater('timeout'))
+    })
+    const slow = {
+      ...gateway,
+      subscribe: async () => {
+        calls.push('subscribe')
+        await onItsWay
+        calls.push('subscribe ended')
+      },
+    }
     const first = drainOutbox(db, slow)
     stopAlerts(db, pat.id)
     await drainOutbox(db, slow)
@@ -253,7 +393,10 @@ describe('telling Klaviyo about choices', () => {
 
   it('takes over from a Subscribe whose process died', async () => {
     const pat = created()
-    db.update(s.outbox).set({ status: 'sending', nextAttemptAt: at(MINUTE)() }).where(eq(s.outbox.homeownerId, pat.id)).run()
+    db.update(s.outbox)
+      .set({ status: 'sending', nextAttemptAt: at(MINUTE)() })
+      .where(eq(s.outbox.homeownerId, pat.id))
+      .run()
     stopAlerts(db, pat.id)
     await drainOutbox(db, gateway)
     expect(calls).toEqual([])
@@ -267,11 +410,28 @@ describe('telling Klaviyo about choices', () => {
     joinDeal(db, site, d.id, { homeownerId: DEV }, 'email')
     joinDeal(db, site, d.id, { ...home, wantsUpdates: false, wantsAlerts: false }, 'link')
     stopAlerts(db, DEV)
-    const down = { ...gateway, unsubscribe: async () => { throw new RetryLater('503') }, send: async (e: { person: { id: string } }) => { calls.push(e.person.id === DEV ? 'Dev' : 'neighbor') } }
+    const down = {
+      ...gateway,
+      unsubscribe: async () => {
+        throw new RetryLater('503')
+      },
+      send: async (e: { person: { id: string } }) => {
+        calls.push(e.person.id === DEV ? 'Dev' : 'neighbor')
+      },
+    }
     await drainOutbox(db, down)
     expect(new Set(calls)).toEqual(new Set(['neighbor']))
     calls = []
-    await drainOutbox(db, { ...down, unsubscribe: async () => { calls.push('unsubscribe') } }, at(31 * MINUTE))
+    await drainOutbox(
+      db,
+      {
+        ...down,
+        unsubscribe: async () => {
+          calls.push('unsubscribe')
+        },
+      },
+      at(31 * MINUTE),
+    )
     expect(calls[0]).toBe('unsubscribe')
     expect(calls).toContain('Dev')
   })

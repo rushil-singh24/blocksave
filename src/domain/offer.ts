@@ -26,11 +26,17 @@ export function describeOffer({ prices, homes, peakHomes, isIn }: OfferInput) {
   const rows: OfferRow[] = priceRanges(prices).map((range) => {
     const has = (n: number) => n >= range.from && n <= range.to
     const more = range.from - homes - (canJoin ? 1 : 0)
-    const note = has(now) ? (canJoin && has(afterJoin) ? 'Price now, and if you join' : 'Price now')
-      : range.to < now ? 'Already passed'
-      : has(afterJoin) ? 'If you join'
-      : canJoin ? `If you and ${count(more, 'more home')} join`
-      : `If ${count(more, 'more home')} ${more === 1 ? 'joins' : 'join'}`
+    const note = has(now)
+      ? canJoin && has(afterJoin)
+        ? 'Price now, and if you join'
+        : 'Price now'
+      : range.to < now
+        ? 'Already passed'
+        : has(afterJoin)
+          ? 'If you join'
+          : canJoin
+            ? `If you and ${count(more, 'more home')} join`
+            : `If ${count(more, 'more home')} ${more === 1 ? 'joins' : 'join'}`
     return { ...range, isNow: has(now), note }
   })
   return { nowCents: prices[now - 1]!.priceCents, joinCents: prices[afterJoin - 1]!.priceCents, rows }

@@ -20,7 +20,9 @@ export const auth = betterAuth({
   plugins: [nextCookies()],
 })
 
-export const currentUser = cache(async () => (await auth.api.getSession({ headers: await headers() }))?.user ?? null)
+export const currentUser = cache(
+  async () => (await auth.api.getSession({ headers: await headers() }))?.user ?? null,
+)
 
 /** The signed-in owner's business. Every business page and action starts here. */
 export const requireBusiness = cache(async () => {

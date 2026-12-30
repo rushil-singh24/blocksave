@@ -8,9 +8,20 @@ const [lat, lon] = [Number(process.env.LAT), Number(process.env.LON)]
 
 // Say when ready, then wait, so that everyone tries at the same moment.
 process.stdin.once('data', () => {
-  const result = joinDeal(db, { appUrl: 'http://localhost:3000', authSecret: 'test-secret-that-is-long-enough-for-hmac' }, dealId, {
-    name: `Person ${n}`, email: `p${n}@demo.test`, address: `${n} Test Way`, wantsUpdates: true, wantsAlerts: false, place: { matchedAddress: `${n} Test Way`, areaId, lat, lon },
-  }, 'link')
+  const result = joinDeal(
+    db,
+    { appUrl: 'http://localhost:3000', authSecret: 'test-secret-that-is-long-enough-for-hmac' },
+    dealId,
+    {
+      name: `Person ${n}`,
+      email: `p${n}@demo.test`,
+      address: `${n} Test Way`,
+      wantsUpdates: true,
+      wantsAlerts: false,
+      place: { matchedAddress: `${n} Test Way`, areaId, lat, lon },
+    },
+    'link',
+  )
   process.stdout.write(JSON.stringify(result), () => process.exit(0))
 })
 process.stdout.write('ready\n')

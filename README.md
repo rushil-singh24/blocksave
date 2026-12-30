@@ -150,6 +150,7 @@ The live demo gives every visitor their own copy of the sample data and never se
 pnpm test
 pnpm typecheck
 pnpm lint
+pnpm format:check
 pnpm exec playwright install chromium   # once
 pnpm test:e2e                           # the whole demo story in a browser
 ```

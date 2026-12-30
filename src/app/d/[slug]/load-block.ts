@@ -23,7 +23,11 @@ export interface LinkQuery {
 export const findBlock = cache((slug: string) => {
   const { business, area, deal } = schema
   const found = db
-    .select({ deal, shop: { name: business.name, service: business.service, customService: business.customService }, label: area.label })
+    .select({
+      deal,
+      shop: { name: business.name, service: business.service, customService: business.customService },
+      label: area.label,
+    })
     .from(deal)
     .innerJoin(business, eq(business.id, deal.businessId))
     .innerJoin(area, eq(area.id, deal.areaId))
@@ -34,7 +38,9 @@ export const findBlock = cache((slug: string) => {
 type Found = NonNullable<ReturnType<typeof findBlock>>
 
 const personOf = (homeownerId: string | null) =>
-  homeownerId ? db.select().from(schema.homeowner).where(eq(schema.homeowner.id, homeownerId)).get() : undefined
+  homeownerId
+    ? db.select().from(schema.homeowner).where(eq(schema.homeowner.id, homeownerId)).get()
+    : undefined
 
 /** Who opened the page, and how they got here. */
 function readVisitor({ deal }: Found, { h, j, c, via }: LinkQuery) {
@@ -78,14 +84,29 @@ export function loadBlock(found: Found, query: LinkQuery) {
     homes: joins.length,
     streets: areas.map((a) => a.label.split(',')[0]!),
     hasCustomer: joins.some((join) => join.channel === 'customer'),
-    offer: describeOffer({ prices, homes: joins.length, peakHomes: deal.peakHomes, isIn: mine !== undefined }),
-    cutoff: deal.cutoffAt.toLocaleString('en-US', { timeZone: TIME_ZONE, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric' }),
+    offer: describeOffer({
+      prices,
+      homes: joins.length,
+      peakHomes: deal.peakHomes,
+      isIn: mine !== undefined,
+    }),
+    cutoff: deal.cutoffAt.toLocaleString('en-US', {
+      timeZone: TIME_ZONE,
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      hour: 'numeric',
+    }),
     wentAhead: deal.state === 'confirmed' || deal.state === 'completed',
     canJoin: isOpen && !mine && spots > 0,
     hasLeft: Boolean(query.left),
     shareUrl: dealUrl(site, deal),
     /** What the join form sends back, so the join is credited to the right person and channel. */
-    link: { via: channel, token: homeownerId ? (query.h ?? null) : null, code: flyer ? (query.c ?? null) : null },
+    link: {
+      via: channel,
+      token: homeownerId ? (query.h ?? null) : null,
+      code: flyer ? (query.c ?? null) : null,
+    },
     exampleAddress: env.publicDemo ? `9001 ${label.split(',')[0]}` : undefined,
   }
 }

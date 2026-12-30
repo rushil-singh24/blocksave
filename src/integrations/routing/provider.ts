@@ -16,7 +16,11 @@ export const estimateProvider: RoutingProvider = {
   driveTime: async (from, to) => ({ minutes: estimateDriveMinutes(from, to), isEstimate: true }),
 }
 
-const directions = z.object({ features: z.array(z.object({ properties: z.object({ summary: z.object({ duration: z.number() }) }) })).min(1) })
+const directions = z.object({
+  features: z
+    .array(z.object({ properties: z.object({ summary: z.object({ duration: z.number() }) }) }))
+    .min(1),
+})
 
 /** Falls back to the estimate, which stays labeled as one, if the service fails. */
 export function openRouteServiceProvider(apiKey: string): RoutingProvider {
@@ -26,7 +30,8 @@ export function openRouteServiceProvider(apiKey: string): RoutingProvider {
       try {
         const query = new URLSearchParams({ start: `${from.lon},${from.lat}`, end: `${to.lon},${to.lat}` })
         const response = await fetch(`https://api.openrouteservice.org/v2/directions/driving-car?${query}`, {
-          headers: { Authorization: apiKey }, signal: AbortSignal.timeout(8_000),
+          headers: { Authorization: apiKey },
+          signal: AbortSignal.timeout(8_000),
         })
         if (!response.ok) throw new Error(`status ${response.status}`)
         const seconds = directions.parse(await response.json()).features[0]!.properties.summary.duration
@@ -38,4 +43,5 @@ export function openRouteServiceProvider(apiKey: string): RoutingProvider {
   }
 }
 
-export const routingProvider = (apiKey?: string) => (apiKey ? openRouteServiceProvider(apiKey) : estimateProvider)
+export const routingProvider = (apiKey?: string) =>
+  apiKey ? openRouteServiceProvider(apiKey) : estimateProvider

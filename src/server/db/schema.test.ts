@@ -7,20 +7,71 @@ beforeEach(() => {
   db = openDatabase(':memory:')
   migrateDatabase(db)
   db.insert(s.user).values({ id: 'u', name: 'Maria', email: 'maria@demo.test', role: 'business' }).run()
-  db.insert(s.area).values({ id: 'a', label: 'Test street', homes: 400, lat: 40.4, lon: -79.9, hopMinutes: 3, boundary: {} }).run()
-  db.insert(s.business).values({
-    id: 'b', ownerId: 'u', name: 'Test Gutters', service: 'gutter-cleaning', basePriceCents: 14000, lowestPriceCents: 9500,
-    minutesPerJob: 45, crewCostPerHourCents: 6000, baseAddress: 'x', baseLat: 40.4, baseLon: -79.9, serviceZip: '15217',
-    serviceRadiusMiles: 10, homesPerDay: 8,
-  }).run()
-  db.insert(s.deal).values({
-    id: 'd', slug: 'd', businessId: 'b', areaId: 'a', serviceDate: '2027-01-20', windowStart: '09:00', windowEnd: '15:00',
-    minHomes: 2, maxHomes: 5, cutoffAt: new Date(), customerShare: 0.5, roundTripMinutes: 30,
-  }).run()
-  db.insert(s.homeowner).values({ id: 'h', name: 'Dev', address: '1 Test St', lat: 40.4, lon: -79.9, areaId: 'a', signupSource: 'link' }).run()
+  db.insert(s.area)
+    .values({ id: 'a', label: 'Test street', homes: 400, lat: 40.4, lon: -79.9, hopMinutes: 3, boundary: {} })
+    .run()
+  db.insert(s.business)
+    .values({
+      id: 'b',
+      ownerId: 'u',
+      name: 'Test Gutters',
+      service: 'gutter-cleaning',
+      basePriceCents: 14000,
+      lowestPriceCents: 9500,
+      minutesPerJob: 45,
+      crewCostPerHourCents: 6000,
+      baseAddress: 'x',
+      baseLat: 40.4,
+      baseLon: -79.9,
+      serviceZip: '15217',
+      serviceRadiusMiles: 10,
+      homesPerDay: 8,
+    })
+    .run()
+  db.insert(s.deal)
+    .values({
+      id: 'd',
+      slug: 'd',
+      businessId: 'b',
+      areaId: 'a',
+      serviceDate: '2027-01-20',
+      windowStart: '09:00',
+      windowEnd: '15:00',
+      minHomes: 2,
+      maxHomes: 5,
+      cutoffAt: new Date(),
+      customerShare: 0.5,
+      roundTripMinutes: 30,
+    })
+    .run()
+  db.insert(s.homeowner)
+    .values({
+      id: 'h',
+      name: 'Dev',
+      address: '1 Test St',
+      lat: 40.4,
+      lon: -79.9,
+      areaId: 'a',
+      signupSource: 'link',
+    })
+    .run()
 })
 
-const join = (id: string) => db.insert(s.dealJoin).values({ id, dealId: 'd', homeownerId: 'h', homeKey: '1 test st', name: 'Dev', address: '1 Test St', lat: 40.4, lon: -79.9, channel: 'link' }).run()
+const join = (id: string) =>
+  db
+    .insert(s.dealJoin)
+    .values({
+      id,
+      dealId: 'd',
+      homeownerId: 'h',
+      homeKey: '1 test st',
+      name: 'Dev',
+      address: '1 Test St',
+      lat: 40.4,
+      lon: -79.9,
+      channel: 'link',
+    })
+    .run()
 
 describe('schema', () => {
   it('allows one active join per home, and rejoining after a cancellation', () => {

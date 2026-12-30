@@ -38,19 +38,31 @@ export function showMinutes(minutes: number): string {
 }
 
 /** Coordinates, so the link matches the pin and also works for simulated homes. */
-const directionsTo = (p: Point) => `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${p.lat},${p.lon}`
+const directionsTo = (p: Point) =>
+  `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${p.lat},${p.lon}`
 
 /** Minutes for the last of `homes` jobs. Setting up is quicker after the first. */
-const jobAfterFirst = (shop: Business, homes: number) => (homes > 1 ? Math.max(0, shop.minutesPerJob - shop.setupMinutesSaved) : shop.minutesPerJob)
+const jobAfterFirst = (shop: Business, homes: number) =>
+  homes > 1 ? Math.max(0, shop.minutesPerJob - shop.setupMinutesSaved) : shop.minutesPerJob
 
 /** The crew reaches the first home when the arrival window opens. Null when there is nobody to visit. */
-export function planBlock(shop: Business, deal: Pick<Deal, 'windowStart' | 'windowEnd'>, joins: Join[]): RoutePlan | null {
+export function planBlock(
+  shop: Business,
+  deal: Pick<Deal, 'windowStart' | 'windowEnd'>,
+  joins: Join[],
+): RoutePlan | null {
   const base = { lat: shop.baseLat, lon: shop.baseLon }
   const order = planRoute(base, joins)
   const [first, last] = [order[0], order.at(-1)]
   if (!first || !last) return null
   const start = minuteOf(deal.windowStart)
-  const arrivals = arrivalTimes(order, start, shop.minutesPerJob, DRIVING.minutesPerStop, shop.setupMinutesSaved)
+  const arrivals = arrivalTimes(
+    order,
+    start,
+    shop.minutesPerJob,
+    DRIVING.minutesPerStop,
+    shop.setupMinutesSaved,
+  )
   const end = arrivals.at(-1)! + jobAfterFirst(shop, order.length)
   return {
     stops: order.map((j, i) => ({ ...j, arrives: clock(arrivals[i]!), directionsUrl: directionsTo(j) })),

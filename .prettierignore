@@ -1,0 +1,9 @@
+# Written by tools, or laid out by hand
+.next
+drizzle
+fixtures
+pnpm-lock.yaml
+next-env.d.ts
+playwright-report
+test-results
+*.md

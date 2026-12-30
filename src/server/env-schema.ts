@@ -2,7 +2,11 @@ import { z } from 'zod'
 
 const LOCAL_SECRET = 'blocksave-local-development-only-secret'
 
-const optionalText = z.string().trim().optional().transform((v) => v || undefined)
+const optionalText = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => v || undefined)
 
 /** Loopback and private network addresses, which are the only places the local secret is allowed. */
 export function isLocalAddress(url: string): boolean {
@@ -18,19 +22,32 @@ export function isLocalAddress(url: string): boolean {
 
 export const envSchema = z
   .object({
-    KLAVIYO_API_KEY: optionalText.refine((v) => !v || v.startsWith('pk_'), 'must be a private key that starts with pk_'),
+    KLAVIYO_API_KEY: optionalText.refine(
+      (v) => !v || v.startsWith('pk_'),
+      'must be a private key that starts with pk_',
+    ),
     EMAIL_ALLOWLIST: z
       .string()
       .default('')
-      .transform((v) => v.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean))
+      .transform((v) =>
+        v
+          .split(',')
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean),
+      )
       .pipe(z.array(z.email('must be a comma-separated list of email addresses'))),
-    APP_URL: optionalText.pipe(z.url().default('http://localhost:3000')).transform((v) => v.replace(/\/$/, '')),
+    APP_URL: optionalText
+      .pipe(z.url().default('http://localhost:3000'))
+      .transform((v) => v.replace(/\/$/, '')),
     DATABASE_PATH: optionalText.transform((v) => v ?? './data/blocksave.db'),
     AUTH_SECRET: optionalText.refine((v) => !v || v.length >= 32, 'must be at least 32 characters'),
     OPENROUTESERVICE_API_KEY: optionalText,
     PUBLIC_DEMO: optionalText.transform((v) => v === '1'),
   })
-  .refine((e) => !e.PUBLIC_DEMO || !e.KLAVIYO_API_KEY, { path: ['KLAVIYO_API_KEY'], message: 'must be empty for the public demo, so that it can never send an email' })
+  .refine((e) => !e.PUBLIC_DEMO || !e.KLAVIYO_API_KEY, {
+    path: ['KLAVIYO_API_KEY'],
+    message: 'must be empty for the public demo, so that it can never send an email',
+  })
   .refine((e) => e.AUTH_SECRET || isLocalAddress(e.APP_URL), {
     path: ['AUTH_SECRET'],
     message: 'is required when APP_URL is a public address',

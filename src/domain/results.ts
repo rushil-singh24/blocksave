@@ -18,7 +18,9 @@ export function blockFigures(prices: PriceLevel[], peakHomes: number, homes: num
   const { priceCents } = at(Math.max(peakHomes, homes))
   const soloPriceCents = at(1).priceCents
   return {
-    homes, priceCents, soloPriceCents,
+    homes,
+    priceCents,
+    soloPriceCents,
     revenueCents: homes * priceCents,
     discountCents: homes * (soloPriceCents - priceCents),
     savedMinutes: homes < 1 ? 0 : at(homes).savedMinutes,
@@ -32,12 +34,15 @@ export interface Responses {
 
 /** What one block changed about a neighborhood's response rate. `before` leaves this block out. */
 export function lessonFrom(place: string, before: Responses, block: Responses): string {
-  if (block.alerted === 0) return `No email responses to this block have been read back yet. Refresh responses on the ranking to see what changed.`
+  if (block.alerted === 0)
+    return `No email responses to this block have been read back yet. Refresh responses on the ranking to see what changed.`
   const now = { alerted: before.alerted + block.alerted, engaged: before.engaged + block.engaged }
   // With so few alerts, a before and after would give away how many people were alerted.
-  if (block.alerted < PRIVACY_FLOOR || now.alerted < MIN_ALERTS_TO_COMPARE) return `Too few people were alerted to learn much about ${place} from this block.`
+  if (block.alerted < PRIVACY_FLOOR || now.alerted < MIN_ALERTS_TO_COMPARE)
+    return `Too few people were alerted to learn much about ${place} from this block.`
   const percent = (r: Responses) => Math.round((r.engaged / r.alerted) * 100)
-  if (before.alerted < MIN_ALERTS_TO_COMPARE) return `${percent(now)}% of alerts in ${place} have had a response. There were too few before this block to compare.`
+  if (before.alerted < MIN_ALERTS_TO_COMPARE)
+    return `${percent(now)}% of alerts in ${place} have had a response. There were too few before this block to compare.`
   const [was, is] = [percent(before), percent(now)]
   if (was === is) return `The response rate in ${place} stayed at ${is}%.`
   return `The response rate in ${place} went ${is > was ? 'up' : 'down'} from ${was}% to ${is}% with this block.`

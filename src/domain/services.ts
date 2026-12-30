@@ -8,13 +8,13 @@ export const SERVICES = {
   'lawn-care': 'Lawn mowing and care',
   'leaf-removal': 'Leaf removal',
   'tree-trimming': 'Tree trimming',
-  'landscaping': 'Landscaping',
+  landscaping: 'Landscaping',
   'snow-removal': 'Snow removal',
   'hvac-service': 'HVAC tune-up',
   'chimney-sweeping': 'Chimney sweeping',
   'dryer-vent-cleaning': 'Dryer vent cleaning',
-  'plumbing': 'Plumbing checkup',
-  'electrical': 'Electrical work',
+  plumbing: 'Plumbing checkup',
+  electrical: 'Electrical work',
   'house-painting': 'House painting',
   'roof-inspection': 'Roof inspection',
   'fence-repair': 'Fence and deck repair',
@@ -22,7 +22,7 @@ export const SERVICES = {
   'pest-control': 'Pest control',
   'pool-service': 'Pool service',
   'junk-removal': 'Junk removal',
-  'other': 'Other',
+  other: 'Other',
 } as const
 
 export type Service = keyof typeof SERVICES
@@ -32,4 +32,5 @@ export const SERVICE_KEYS = Object.keys(SERVICES) as Service[]
 export const OTHER_FOR_HOMEOWNERS = 'Any other home service'
 
 /** `custom` is what the owner typed for `other`. */
-export const serviceName = (service: string, custom?: string | null) => (service === 'other' && custom ? custom : (SERVICES[service as Service] ?? service))
+export const serviceName = (service: string, custom?: string | null) =>
+  service === 'other' && custom ? custom : (SERVICES[service as Service] ?? service)

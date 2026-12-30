@@ -15,7 +15,11 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const found = findBlock((await params).slug)
   // Personal links carry a token, so this page never passes its address to other sites.
-  return { title: found ? `${found.service} on ${found.label}` : 'Not found', referrer: 'same-origin', robots: { index: false } }
+  return {
+    title: found ? `${found.service} on ${found.label}` : 'Not found',
+    referrer: 'same-origin',
+    robots: { index: false },
+  }
 }
 
 export default async function PublicDealPage({ params, searchParams }: Props) {
@@ -36,11 +40,24 @@ export default async function PublicDealPage({ params, searchParams }: Props) {
         {canJoin && (
           <section className="mt-8 border-t-2 border-asphalt pt-6">
             <h2 className="mb-4 text-xl">Join the block</h2>
-            <JoinForm slug={deal.slug} {...link} isKnown={link.token !== null} joinPriceCents={offer.joinCents} shop={shop.name} cutoff={cutoff}
-              updatesText={UPDATES_CONSENT.text} alertsText={ALERT_CONSENT.text} exampleAddress={block.exampleAddress} />
+            <JoinForm
+              slug={deal.slug}
+              {...link}
+              isKnown={link.token !== null}
+              joinPriceCents={offer.joinCents}
+              shop={shop.name}
+              cutoff={cutoff}
+              updatesText={UPDATES_CONSENT.text}
+              alertsText={ALERT_CONSENT.text}
+              exampleAddress={block.exampleAddress}
+            />
           </section>
         )}
-        {isOpen && <div className="mt-8"><PriceList rows={offer.rows} /></div>}
+        {isOpen && (
+          <div className="mt-8">
+            <PriceList rows={offer.rows} />
+          </div>
+        )}
         {isOpen && block.mine && <YourBooking block={block} query={query} />}
       </main>
     </>

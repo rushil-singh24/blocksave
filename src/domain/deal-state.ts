@@ -15,4 +15,5 @@ export function assertMove(from: DealState, to: DealState): void {
   if (!canMove(from, to)) throw new Error(`A deal cannot move from ${from} to ${to}`)
 }
 
-export const stateAtCutoff = (homesJoined: number, minHomes: number) => (homesJoined >= minHomes ? 'confirmed' : 'not_filled')
+export const stateAtCutoff = (homesJoined: number, minHomes: number) =>
+  homesJoined >= minHomes ? 'confirmed' : 'not_filled'

@@ -20,18 +20,32 @@ const LOOKUP = {
 
 export async function saveShopAction(_: SettingsState, form: FormData): Promise<SettingsState> {
   const shop = await requireBusiness()
-  if (isRateLimited(`settings:${shop.id}`, 20, 10 * 60_000)) return { saved: false, message: 'Too many changes at once. Wait a few minutes, then try again.' }
+  if (isRateLimited(`settings:${shop.id}`, 20, 10 * 60_000))
+    return { saved: false, message: 'Too many changes at once. Wait a few minutes, then try again.' }
   const input = shopInput.safeParse(Object.fromEntries(form))
-  if (!input.success) return { saved: false, message: 'Check the marked fields. Nothing was saved.', errors: z.flattenError(input.error).fieldErrors }
+  if (!input.success)
+    return {
+      saved: false,
+      message: 'Check the marked fields. Nothing was saved.',
+      errors: z.flattenError(input.error).fieldErrors,
+    }
 
   let place: Place | null = null
   if (!isSameAddress(shop, input.data.address)) {
     try {
       place = await locate(db, input.data.address)
     } catch {
-      return { saved: false, message: 'Address lookup is not responding, so nothing was saved. Try again in a minute.' }
+      return {
+        saved: false,
+        message: 'Address lookup is not responding, so nothing was saved. Try again in a minute.',
+      }
     }
-    if (!place) return { saved: false, message: 'Check the marked fields. Nothing was saved.', errors: { address: ['We could not find that address. Include the city and ZIP.'] } }
+    if (!place)
+      return {
+        saved: false,
+        message: 'Check the marked fields. Nothing was saved.',
+        errors: { address: ['We could not find that address. Include the city and ZIP.'] },
+      }
   }
   const lookup = await ensureAreas(db, updateShop(db, shop.ownerId, input.data, place))
   revalidatePath('/business', 'layout')

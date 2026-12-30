@@ -16,19 +16,37 @@ export interface AreaChannels extends Omit<ChannelCounts, 'alerts'>, ChannelComp
 
 /** Email against paper in each neighborhood this business has offered a block to. */
 export function channelsByArea(db: Db, businessId: string): AreaChannels[] {
-  const labels = new Map(db.select({ id: area.id, label: area.label }).from(area).all().map((a) => [a.id, a.label]))
+  const labels = new Map(
+    db
+      .select({ id: area.id, label: area.label })
+      .from(area)
+      .all()
+      .map((a) => [a.id, a.label]),
+  )
   const places = new Map<string, { hasSmallBlock: boolean; counts: ChannelCounts }>()
   for (const d of db.select().from(deal).where(eq(deal.businessId, businessId)).all()) {
     const { offered, ofAlert, ofJoin } = homeAreas(db, d)
-    const alerts = db.select({ id: outbox.homeownerId, areaId: homeowner.areaId }).from(outbox).innerJoin(homeowner, eq(homeowner.id, outbox.homeownerId))
-      .where(and(eq(outbox.dealId, d.id), eq(outbox.metric, METRICS.crewNearby), eq(outbox.status, 'sent'))).all().map((a) => ({ id: a.id, areaId: ofAlert(a.areaId) }))
+    const alerts = db
+      .select({ id: outbox.homeownerId, areaId: homeowner.areaId })
+      .from(outbox)
+      .innerJoin(homeowner, eq(homeowner.id, outbox.homeownerId))
+      .where(and(eq(outbox.dealId, d.id), eq(outbox.metric, METRICS.crewNearby), eq(outbox.status, 'sent')))
+      .all()
+      .map((a) => ({ id: a.id, areaId: ofAlert(a.areaId) }))
     // A customer the business booked itself came from neither channel.
     const joins = membersOf(activeJoins(db, d.id)).map((j) => ({ ...j, areaId: ofJoin(j) }))
     const flyers = db.select().from(flyerBatch).where(eq(flyerBatch.dealId, d.id)).all()
-    const scans = db.select({ areaId: visit.areaId }).from(visit).where(and(eq(visit.dealId, d.id), eq(visit.channel, 'flyer'))).all()
+    const scans = db
+      .select({ areaId: visit.areaId })
+      .from(visit)
+      .where(and(eq(visit.dealId, d.id), eq(visit.channel, 'flyer')))
+      .all()
 
     for (const areaId of offered) {
-      const place = places.get(areaId) ?? { hasSmallBlock: false, counts: { alerts: 0, emailJoins: 0, flyers: 0, flyerScans: 0, flyerJoins: 0 } }
+      const place = places.get(areaId) ?? {
+        hasSmallBlock: false,
+        counts: { alerts: 0, emailJoins: 0, flyers: 0, flyerScans: 0, flyerJoins: 0 },
+      }
       places.set(areaId, place)
       const { counts } = place
       const alerted = new Set(alerts.filter((a) => a.areaId === areaId).map((a) => a.id))
@@ -44,7 +62,17 @@ export function channelsByArea(db: Db, businessId: string): AreaChannels[] {
       counts.flyerJoins += here.filter((j) => j.channel === 'flyer').length
     }
   }
-  return [...places].map(([areaId, { hasSmallBlock, counts }]) => ({
-    areaId, label: labels.get(areaId)!, ...counts, ...compareChannels(counts), alerts: counts.alerts === 0 && hasSmallBlock ? null : counts.alerts,
-  })).sort((a, b) => Number(a.verdict === 'not_enough') - Number(b.verdict === 'not_enough') || a.label.localeCompare(b.label))
+  return [...places]
+    .map(([areaId, { hasSmallBlock, counts }]) => ({
+      areaId,
+      label: labels.get(areaId)!,
+      ...counts,
+      ...compareChannels(counts),
+      alerts: counts.alerts === 0 && hasSmallBlock ? null : counts.alerts,
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.verdict === 'not_enough') - Number(b.verdict === 'not_enough') ||
+        a.label.localeCompare(b.label),
+    )
 }

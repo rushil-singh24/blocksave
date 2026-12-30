@@ -27,7 +27,10 @@ export function estimateHopMinutes(squareMiles: number, stops = 8): number {
 }
 
 /** Average drive between homes on a block. A home in another neighborhood is at least as far as the drive between the two. */
-export function blockHopMinutes(main: Point & { hopMinutes: number }, extra: (Point & { hopMinutes: number })[]): number {
+export function blockHopMinutes(
+  main: Point & { hopMinutes: number },
+  extra: (Point & { hopMinutes: number })[],
+): number {
   const hops = [main.hopMinutes, ...extra.map((a) => Math.max(a.hopMinutes, estimateDriveMinutes(main, a)))]
   return hops.reduce((total, h) => total + h, 0) / hops.length
 }
@@ -44,8 +47,10 @@ export function isInside(point: Point, shape: Shape): boolean {
   let inside = false
   for (const ring of rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi = 0, yi = 0] = ring[i]!, [xj = 0, yj = 0] = ring[j]!
-      if (yi > point.lat !== yj > point.lat && point.lon < ((xj - xi) * (point.lat - yi)) / (yj - yi) + xi) inside = !inside
+      const [xi = 0, yi = 0] = ring[i]!,
+        [xj = 0, yj = 0] = ring[j]!
+      if (yi > point.lat !== yj > point.lat && point.lon < ((xj - xi) * (point.lat - yi)) / (yj - yi) + xi)
+        inside = !inside
     }
   }
   return inside
@@ -56,8 +61,15 @@ export function circle(center: Point, miles: number, steps = 96): [number, numbe
   const d = miles / EARTH_MILES
   return Array.from({ length: steps + 1 }, (_, i) => {
     const bearing = (2 * Math.PI * (i % steps)) / steps
-    const lat = Math.asin(Math.sin(rad(center.lat)) * Math.cos(d) + Math.cos(rad(center.lat)) * Math.sin(d) * Math.cos(bearing))
-    const lon = rad(center.lon) + Math.atan2(Math.sin(bearing) * Math.sin(d) * Math.cos(rad(center.lat)), Math.cos(d) - Math.sin(rad(center.lat)) * Math.sin(lat))
+    const lat = Math.asin(
+      Math.sin(rad(center.lat)) * Math.cos(d) + Math.cos(rad(center.lat)) * Math.sin(d) * Math.cos(bearing),
+    )
+    const lon =
+      rad(center.lon) +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(d) * Math.cos(rad(center.lat)),
+        Math.cos(d) - Math.sin(rad(center.lat)) * Math.sin(lat),
+      )
     return [(lon * 180) / Math.PI, (lat * 180) / Math.PI]
   })
 }

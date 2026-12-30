@@ -15,7 +15,8 @@ const LABELS: Record<string, string> = {
 }
 
 const areas = await fetchAreas(Object.keys(LABELS))
-if (areas.length !== Object.keys(LABELS).length) throw new Error(`Expected ${Object.keys(LABELS).length} areas, got ${areas.length}`)
+if (areas.length !== Object.keys(LABELS).length)
+  throw new Error(`Expected ${Object.keys(LABELS).length} areas, got ${areas.length}`)
 const labeled = areas.map((a) => ({ ...a, label: LABELS[a.id]! })).sort((a, b) => a.id.localeCompare(b.id))
 writeFileSync('fixtures/areas.json', `${JSON.stringify(labeled, null, 1)}\n`)
 console.table(labeled.map(({ label, homes, hopMinutes }) => ({ label, homes, hopMinutes })))

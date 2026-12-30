@@ -13,9 +13,16 @@ export function homeAreas(db: Db, d: Pick<Deal, 'id' | 'areaId'>) {
     ofAlert: (homeAreaId: string) => within(homeAreaId) ?? d.areaId,
     ofJoin(j: Pick<typeof dealJoin.$inferSelect, 'homeownerId' | 'channel'>): string {
       if (!j.homeownerId) return d.areaId
-      const home = within(db.select({ areaId: homeowner.areaId }).from(homeowner).where(eq(homeowner.id, j.homeownerId)).get()?.areaId)
+      const home = within(
+        db.select({ areaId: homeowner.areaId }).from(homeowner).where(eq(homeowner.id, j.homeownerId)).get()
+          ?.areaId,
+      )
       if (home || j.channel !== 'flyer') return home ?? d.areaId
-      const scan = db.select({ areaId: visit.areaId }).from(visit).where(and(eq(visit.dealId, d.id), eq(visit.channel, 'flyer'), eq(visit.homeownerId, j.homeownerId))).get()
+      const scan = db
+        .select({ areaId: visit.areaId })
+        .from(visit)
+        .where(and(eq(visit.dealId, d.id), eq(visit.channel, 'flyer'), eq(visit.homeownerId, j.homeownerId)))
+        .get()
       return within(scan?.areaId) ?? d.areaId
     },
   }

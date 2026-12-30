@@ -15,7 +15,9 @@ export function SettingsForm({ initial }: { initial: ShopValues }) {
       <ShopFields initial={initial} errors={state?.errors ?? {}} />
       <div className="space-y-4">
         {state && <Notice tone={state.saved ? 'info' : 'error'}>{state.message}</Notice>}
-        <Button look="main" type="submit" disabled={pending} className="w-full sm:w-auto">{pending ? 'Saving' : 'Save changes'}</Button>
+        <Button look="main" type="submit" disabled={pending} className="w-full sm:w-auto">
+          {pending ? 'Saving' : 'Save changes'}
+        </Button>
       </div>
     </form>
   )

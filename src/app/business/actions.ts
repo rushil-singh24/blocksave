@@ -37,7 +37,8 @@ export type FormState = { message?: string; errors?: Errors } | null
 
 export async function addJobAction(_: FormState, form: FormData): Promise<FormState> {
   const shop = await requireBusiness()
-  if (isRateLimited(`job:${shop.id}`, 30, 10 * 60_000)) return { message: 'Too many jobs at once. Wait a few minutes, then try again.' }
+  if (isRateLimited(`job:${shop.id}`, 30, 10 * 60_000))
+    return { message: 'Too many jobs at once. Wait a few minutes, then try again.' }
   const input = jobInput.safeParse(Object.fromEntries(form))
   if (!input.success) return { errors: z.flattenError(input.error).fieldErrors }
   let place: Place | null
@@ -63,10 +64,14 @@ export async function publishAction(_: FormState, form: FormData): Promise<FormS
   const input = readDealForm(form)
   if (!input.ok) return { errors: input.errors }
   const { areaId, extraAreaIds = [], cutoffDate } = input.data
-  if (localTime(cutoffDate, CUTOFF_TIME) <= new Date()) return { errors: { cutoffDate: ['8 PM that day has already passed'] } }
+  if (localTime(cutoffDate, CUTOFF_TIME) <= new Date())
+    return { errors: { cutoffDate: ['8 PM that day has already passed'] } }
   const main = db.select().from(schema.area).where(eq(schema.area.id, areaId)).get()
   const close = new Set(main && nearbyAreas(db, shop, main).map((a) => a.id))
-  if (!extraAreaIds.every((id) => close.has(id))) return { errors: { extraAreaIds: ['One of those neighborhoods is too far from the main one. Choose again.'] } }
+  if (!extraAreaIds.every((id) => close.has(id)))
+    return {
+      errors: { extraAreaIds: ['One of those neighborhoods is too far from the main one. Choose again.'] },
+    }
 
   let dealId: string
   try {
@@ -82,7 +87,11 @@ export async function publishAction(_: FormState, form: FormData): Promise<FormS
 /** The deal, only if this business owns it. */
 async function ownDeal(form: FormData) {
   const shop = await requireBusiness()
-  return db.select().from(schema.deal).where(and(eq(schema.deal.id, String(form.get('dealId'))), eq(schema.deal.businessId, shop.id))).get()
+  return db
+    .select()
+    .from(schema.deal)
+    .where(and(eq(schema.deal.id, String(form.get('dealId'))), eq(schema.deal.businessId, shop.id)))
+    .get()
 }
 
 export async function simulateAction(form: FormData) {

@@ -74,3 +74,4 @@
 | 2026-12-27 | "Simulate neighbors" also plays the next day, when the rest of the neighborhood hears | A demo cannot wait a day |
 | 2026-12-29 | Block pages use the `same-origin` referrer policy, not `no-referrer` | Private links still never reach other sites. With `no-referrer`, a form sent before the page finished loading was refused |
 | 2026-12-29 | A person Klaviyo already knows by email keeps that profile, and it takes our id | Klaviyo starts a second profile when the same email arrives with a new id, which splits their history |
+| 2026-12-30 | Prettier formats the code at 110 characters, and GitHub checks it | Long lines were hard to read. Markdown, fixtures and generated files are left alone |

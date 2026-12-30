@@ -20,7 +20,8 @@ import { locate } from './places'
 import { syncEngagement } from './sync'
 
 const site = { appUrl: 'http://localhost:3000', authSecret: 'test-secret-that-is-long-enough-for-hmac' }
-const SHERBROOK = '420031408003', ROSEGARDEN = '420032023003'
+const SHERBROOK = '420031408003',
+  ROSEGARDEN = '420032023003'
 let db: Db, shop: Business
 const areaOf = (id: string) => db.select().from(s.area).where(eq(s.area.id, id)).get()!
 
@@ -45,9 +46,26 @@ describe('neighborhoods close enough to share a trip', () => {
     expect(nearbyAreas(db, { ...shop, serviceRadiusMiles: 1 }, areaOf(SHERBROOK))).toEqual([])
   })
   it('gives the builder the same prices the server freezes', async () => {
-    const main = areaOf(SHERBROOK), extra = nearbyAreas(db, shop, main).slice(0, 4), date = addDays(localDate(new Date()), 20)
-    const d = await publishDeal(db, estimateProvider, site, shop, { areaId: SHERBROOK, extraAreaIds: extra.map((a) => a.id), serviceDate: date, windowStart: '09:00', windowEnd: '16:00', minHomes: 3, maxHomes: 8, cutoffDate: addDays(date, -2), customerShare: 0.7 })
-    const inBrowser = priceTable(8, { ...shop, customerShare: 0.7, roundTripMinutes: d.roundTripMinutes, hopMinutes: blockHopMinutes(main, extra) })
+    const main = areaOf(SHERBROOK),
+      extra = nearbyAreas(db, shop, main).slice(0, 4),
+      date = addDays(localDate(new Date()), 20)
+    const d = await publishDeal(db, estimateProvider, site, shop, {
+      areaId: SHERBROOK,
+      extraAreaIds: extra.map((a) => a.id),
+      serviceDate: date,
+      windowStart: '09:00',
+      windowEnd: '16:00',
+      minHomes: 3,
+      maxHomes: 8,
+      cutoffDate: addDays(date, -2),
+      customerShare: 0.7,
+    })
+    const inBrowser = priceTable(8, {
+      ...shop,
+      customerShare: 0.7,
+      roundTripMinutes: d.roundTripMinutes,
+      hopMinutes: blockHopMinutes(main, extra),
+    })
     expect(pricesFor(db, d.id)).toEqual(inBrowser)
   })
 })
@@ -55,8 +73,16 @@ describe('neighborhoods close enough to share a trip', () => {
 describe('how a neighborhood is ranked', () => {
   it('uses its real numbers, and none of them when fewer than 5 people signed up', async () => {
     const { areas } = await getInsights(db, estimateProvider, shop)
-    const textOf = (id: string) => rankingSteps(areas.find((a) => a.areaId === id)!, shop).map((row) => row.join(' ')).join('\n')
-    expect(textOf(SHERBROOK)).toMatch(/All 13 people signed up[\s\S]*% of alerts[\s\S]*Homes expected[\s\S]*after paying the crew/)
+    const textOf = (id: string) =>
+      rankingSteps(
+        areas.find((a) => a.areaId === id)!,
+        shop,
+      )
+        .map((row) => row.join(' '))
+        .join('\n')
+    expect(textOf(SHERBROOK)).toMatch(
+      /All 13 people signed up[\s\S]*% of alerts[\s\S]*Homes expected[\s\S]*after paying the crew/,
+    )
     expect(textOf(ROSEGARDEN)).toContain('Fewer than 5 people signed up')
     expect(textOf(ROSEGARDEN)).not.toMatch(/\b2 people|%|Homes expected|earns/)
   })
@@ -70,9 +96,16 @@ describe('how a neighborhood is ranked', () => {
     expect(text({ alerted: 0, engaged: 0, joined: 0 })).toContain('No alerts sent yet')
   })
   it('counts joins on this owner’s blocks only', async () => {
-    const joinsFor = async (b: Business) => (await getInsights(db, estimateProvider, b)).areas.find((a) => a.areaId === SHERBROOK)!.ownJoins
-    db.insert(s.user).values({ id: 'other-owner', name: 'Other', email: 'other-owner@demo.test', role: 'business' }).run()
-    const other = db.insert(s.business).values({ ...shop, id: 'other-shop', ownerId: 'other-owner' }).returning().get()
+    const joinsFor = async (b: Business) =>
+      (await getInsights(db, estimateProvider, b)).areas.find((a) => a.areaId === SHERBROOK)!.ownJoins
+    db.insert(s.user)
+      .values({ id: 'other-owner', name: 'Other', email: 'other-owner@demo.test', role: 'business' })
+      .run()
+    const other = db
+      .insert(s.business)
+      .values({ ...shop, id: 'other-shop', ownerId: 'other-owner' })
+      .returning()
+      .get()
     expect([await joinsFor(shop), await joinsFor(other)]).toEqual([3, 0])
   })
 })
@@ -80,7 +113,13 @@ describe('how a neighborhood is ranked', () => {
 describe('the owner’s calendar', () => {
   it('adds a job at an address that works offline, and lets only its owner see or remove it', async () => {
     const date = addDays(localDate(new Date()), 10)
-    const input = jobInput.parse({ customerName: ' Lee Ortiz ', address: '9002 Sherbrook Street', serviceDate: date, windowStart: '09:00', windowEnd: '11:00' })
+    const input = jobInput.parse({
+      customerName: ' Lee Ortiz ',
+      address: '9002 Sherbrook Street',
+      serviceDate: date,
+      windowStart: '09:00',
+      windowEnd: '11:00',
+    })
     const before = calendarFor(db, shop.id, date, date).jobs.length
     const job = addJob(db, shop, input, (await locate(db, input.address))!)
     expect(job).toMatchObject({ customerName: 'Lee Ortiz', areaId: SHERBROOK, dealId: null })
@@ -94,15 +133,30 @@ describe('the owner’s calendar', () => {
 })
 
 describe('the demo story', () => {
-  it.each([[[]], [['420031517003']]])('moves Sherbrook Street from number 3 to 2, with extra neighborhoods %j', async (extraAreaIds) => {
-    const rank = async () => (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!.rank
-    expect(await rank()).toBe(3)
-    const booked = ownJob(db, shop.id, 'demo-job')!
-    const d = await publishDeal(db, estimateProvider, site, shop, { areaId: SHERBROOK, jobId: booked.id, extraAreaIds, serviceDate: booked.serviceDate, windowStart: '09:00', windowEnd: '16:00', minHomes: 2, maxHomes: 8, cutoffDate: addDays(booked.serviceDate, -2), customerShare: 0.7 })
-    expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'link').ok).toBe(true)
-    expect(await simulateNeighbors(db, demoGateway(db), site, d.id)).toEqual({ joined: 4, looked: 4 })
-    await drainOutbox(db, demoGateway(db))
-    await syncEngagement(db, demoGateway(db), estimateProvider)
-    expect(await rank()).toBe(2)
-  })
+  it.each([[[]], [['420031517003']]])(
+    'moves Sherbrook Street from number 3 to 2, with extra neighborhoods %j',
+    async (extraAreaIds) => {
+      const rank = async () =>
+        (await getInsights(db, estimateProvider, shop)).areas.find((a) => a.areaId === SHERBROOK)!.rank
+      expect(await rank()).toBe(3)
+      const booked = ownJob(db, shop.id, 'demo-job')!
+      const d = await publishDeal(db, estimateProvider, site, shop, {
+        areaId: SHERBROOK,
+        jobId: booked.id,
+        extraAreaIds,
+        serviceDate: booked.serviceDate,
+        windowStart: '09:00',
+        windowEnd: '16:00',
+        minHomes: 2,
+        maxHomes: 8,
+        cutoffDate: addDays(booked.serviceDate, -2),
+        customerShare: 0.7,
+      })
+      expect(joinDeal(db, site, d.id, { homeownerId: 'demo-homeowner-dev' }, 'link').ok).toBe(true)
+      expect(await simulateNeighbors(db, demoGateway(db), site, d.id)).toEqual({ joined: 4, looked: 4 })
+      await drainOutbox(db, demoGateway(db))
+      await syncEngagement(db, demoGateway(db), estimateProvider)
+      expect(await rank()).toBe(2)
+    },
+  )
 })

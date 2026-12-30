@@ -22,7 +22,8 @@ export interface FlyerFacts {
 }
 
 /** Largest size, in inches, at which `text` stays on one line. Long names wrap instead of shrinking below `least`. */
-const fit = (text: string, width: number, most: number, least: number) => Math.max(least, Math.min(most, width / (text.length * 0.56)))
+const fit = (text: string, width: number, most: number, least: number) =>
+  Math.max(least, Math.min(most, width / (text.length * 0.56)))
 const inches = (n: number) => ({ '--size': n.toFixed(3) }) as CSSProperties
 
 /** What the first person to scan would pay, and the lowest price with the fewest homes it takes. */
@@ -46,26 +47,62 @@ function PriceStreet({ facts, width, isLetter }: { facts: FlyerFacts; width: num
   return (
     <div className={css.street}>
       <div className={css.plates} style={inches(plateSize)}>
-        {(falls ? [first, best] : [first]).map((p) => <span key={p.homes} style={{ left: `${houseCenter(columns, p.homes) * 100}%` }}><b>{money(p.priceCents)}</b></span>)}
+        {(falls ? [first, best] : [first]).map((p) => (
+          <span key={p.homes} style={{ left: `${houseCenter(columns, p.homes) * 100}%` }}>
+            <b>{money(p.priceCents)}</b>
+          </span>
+        ))}
       </div>
       <div className={css.houses} style={grid}>
         {columns.map((c) => (
-          <span key={c.from}>{c.homes.map((home) => <i key={home}><span style={{ width: `min(100%, calc(var(--in) * ${((width * 0.86) / prices.length).toFixed(3)}))` }}><House shape={home - 1} joined={hasCustomer && home === 1} /></span></i>)}</span>
+          <span key={c.from}>
+            {c.homes.map((home) => (
+              <i key={home}>
+                <span
+                  style={{
+                    width: `min(100%, calc(var(--in) * ${((width * 0.86) / prices.length).toFixed(3)}))`,
+                  }}
+                >
+                  <House shape={home - 1} joined={hasCustomer && home === 1} />
+                </span>
+              </i>
+            ))}
+          </span>
         ))}
       </div>
-      <div className={css.road}><i /></div>
+      <div className={css.road}>
+        <i />
+      </div>
       <div className={css.levels} style={{ ...grid, ...inches(priceSize) }}>
         {columns.map((c) => {
           const [, from, rest] = /^(.*) (homes?)$/.exec(rangeLabel(c))!
-          return <span key={c.from}><small>{from} <span>{rest}</span></small>{money(c.priceCents)}</span>
+          return (
+            <span key={c.from}>
+              <small>
+                {from} <span>{rest}</span>
+              </small>
+              {money(c.priceCents)}
+            </span>
+          )
         })}
       </div>
-      <p className={css.minimum}>{hasCustomer ? '1 home nearby is already booked. ' : isLetter && 'Everyone pays the same price. '}{minimumWords(minHomes, hasCustomer)}</p>
+      <p className={css.minimum}>
+        {hasCustomer ? '1 home nearby is already booked. ' : isLetter && 'Everyone pays the same price. '}
+        {minimumWords(minHomes, hasCustomer)}
+      </p>
     </div>
   )
 }
 
-function Panel({ facts, format, isCopy }: { facts: FlyerFacts; format: 'letter' | 'hanger'; isCopy?: boolean }) {
+function Panel({
+  facts,
+  format,
+  isCopy,
+}: {
+  facts: FlyerFacts
+  format: 'letter' | 'hanger'
+  isCopy?: boolean
+}) {
   const isLetter = format === 'letter'
   const [street = '', ...rest] = facts.areaLabel.split(', ')
   const { first, best, falls } = endsOf(facts)
@@ -75,22 +112,51 @@ function Panel({ facts, format, isCopy }: { facts: FlyerFacts; format: 'letter' 
 
   return (
     <article aria-hidden={isCopy} className={`${css.panel} ${isLetter ? css.letter : css.hanger}`}>
-      {!isLetter && <div className={css.hole}><span>Cut out</span></div>}
+      {!isLetter && (
+        <div className={css.hole}>
+          <span>Cut out</span>
+        </div>
+      )}
       <header>
         <p className={css.lead}>A crew is coming to</p>
         <h2 className={css.sign}>
           <span>
-            <strong style={inches(isLetter ? fit(street, 6.9, 0.85, 0.44) : fit(street, 3.1, 0.6, 0.34))}>{street}</strong>
+            <strong style={inches(isLetter ? fit(street, 6.9, 0.85, 0.44) : fit(street, 3.1, 0.6, 0.34))}>
+              {street}
+            </strong>
             {rest.length > 0 && <small>{rest.join(', ')}</small>}
           </span>
         </h2>
-        <p className={css.date} style={inches(isLetter ? fit(facts.date, 7.5, 0.66, 0.4) : fit(facts.date, 3.55, 0.36, 0.26))}>{facts.date}</p>
-        <p className={css.who} style={inches(isLetter ? fit(who, 7.8, 0.23, 0.15) : fit(who, 7, 0.155, 0.12))}>{facts.service} by <b>{facts.business}</b>, arriving {facts.window}</p>
+        <p
+          className={css.date}
+          style={inches(isLetter ? fit(facts.date, 7.5, 0.66, 0.4) : fit(facts.date, 3.55, 0.36, 0.26))}
+        >
+          {facts.date}
+        </p>
+        <p
+          className={css.who}
+          style={inches(isLetter ? fit(who, 7.8, 0.23, 0.15) : fit(who, 7, 0.155, 0.12))}
+        >
+          {facts.service} by <b>{facts.business}</b>, arriving {facts.window}
+        </p>
       </header>
 
       <section>
         <h3 className={css.offer}>
-          {falls ? <><span>{facts.hasCustomer ? `Pay ${money(first.priceCents)} or less.` : `Starts at ${money(first.priceCents)}.`}</span> <span>Drops to {money(best.priceCents)} with {best.homes} homes.</span></> : <>{money(first.priceCents)} for each home.</>}
+          {falls ? (
+            <>
+              <span>
+                {facts.hasCustomer
+                  ? `Pay ${money(first.priceCents)} or less.`
+                  : `Starts at ${money(first.priceCents)}.`}
+              </span>{' '}
+              <span>
+                Drops to {money(best.priceCents)} with {best.homes} homes.
+              </span>
+            </>
+          ) : (
+            <>{money(first.priceCents)} for each home.</>
+          )}
         </h3>
         <PriceStreet facts={facts} width={isLetter ? 7.1 : 3.19} isLetter={isLetter} />
       </section>
@@ -98,17 +164,33 @@ function Panel({ facts, format, isCopy }: { facts: FlyerFacts; format: 'letter' 
       <section className={css.join}>
         <div className={css.code}>
           <QrCode text={facts.url} label={`QR code for ${facts.url}`} />
-          <p style={inches(Math.min(isLetter ? 0.17 : 0.14, (isLetter ? 2.6 : 3.5) / (shortUrl.length * 0.58)))}>{shortUrl}</p>
+          <p
+            style={inches(
+              Math.min(isLetter ? 0.17 : 0.14, (isLetter ? 2.6 : 3.5) / (shortUrl.length * 0.58)),
+            )}
+          >
+            {shortUrl}
+          </p>
         </div>
         <div className={css.how}>
           <h3>Scan to join the block</h3>
-          <p className={css.by}>Join by <b>{facts.joinBy}</b></p>
-          <p>Joining is free, and you can leave before the deadline. You pay the business only after the work is done.</p>
+          <p className={css.by}>
+            Join by <b>{facts.joinBy}</b>
+          </p>
+          <p>
+            Joining is free, and you can leave before the deadline. You pay the business only after the work
+            is done.
+          </p>
           {isLetter && <p>Homes on nearby streets can join too.</p>}
         </div>
       </section>
 
-      <footer><span className={css.brand}><span>BlockSave</span></span><span>{falls ? 'The more neighbors, the more you save.' : 'One crew, one trip, one street.'}</span></footer>
+      <footer>
+        <span className={css.brand}>
+          <span>BlockSave</span>
+        </span>
+        <span>{falls ? 'The more neighbors, the more you save.' : 'One crew, one trip, one street.'}</span>
+      </footer>
     </article>
   )
 }
@@ -121,7 +203,12 @@ export function FlyerSheet({ facts, format }: { facts: FlyerFacts; format: 'lett
       <style>{'@page { size: 8.5in 11in; margin: 0 }'}</style>
       <div className={css.sheet}>
         <Panel facts={facts} format={format} />
-        {format === 'hanger' && <><div className={css.cut} /><Panel facts={facts} format={format} isCopy /></>}
+        {format === 'hanger' && (
+          <>
+            <div className={css.cut} />
+            <Panel facts={facts} format={format} isCopy />
+          </>
+        )}
       </div>
     </div>
   )
