@@ -30,7 +30,9 @@ Grouping nearby jobs is not a new idea, and neither is a group discount. Three p
 4. **Join.** Each neighbor sees the price now and the price if more homes join. When the price drops, it drops for everyone, including Maria's first customer.
 5. **Learn.** Clicks, views and joins come back from Klaviyo and change which neighborhoods rank highest for her next day.
 
-<img src="docs/images/block-page.png" width="320" alt="The block page on a phone: the price now is $189, and $146 if you join. The price drops as more homes join.">
+| The email a neighbor gets | The page it opens |
+|---|---|
+| <img src="docs/images/email.png" width="440" alt="Email: a crew will be near you on Thursday, January 7. The price starts at $146 and drops to $118 with 8 homes."> | <img src="docs/images/block-page.png" width="300" alt="The block page on a phone: the price now is $189, and $146 if you join. The price drops as more homes join."> |
 
 ### How the price is worked out
 
@@ -54,6 +56,10 @@ expected day   = expected homes x price - crew time for the work and the drive
 ```
 
 The best expected day comes first. A neighborhood with little history starts near the average, so one lucky click does not send it to the top. Every ranking has a "How is this ranked?" button that shows its real numbers. We never use income, age, race or any other demographic data.
+
+After Maria's block, the responses from Klaviyo move Sherbrook Street from number 3 to number 2:
+
+![Maria's calendar after the block, with the message: Sherbrook Street, Squirrel Hill is now number 2, up from number 3 after more responses and more joins](docs/images/ranking.png)
 
 ## Architecture / Design Decisions
 
