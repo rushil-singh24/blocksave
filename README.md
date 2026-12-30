@@ -76,7 +76,11 @@ flowchart LR
 
 More decisions and the reasons for them are in [docs/decisions.md](docs/decisions.md).
 
-## Klaviyo API Usage
+## Klaviyo API / SDK Usage
+
+Klaviyo knows each customer and how they respond. BlockSave adds what a service business knows: where the crew will be, who lives nearby, and a price those neighbors share. Together they decide who hears about a job, when, and where the crew goes next.
+
+Everything goes through the official Node SDK (`klaviyo-api`).
 
 | API | What we use it for |
 |---|---|
@@ -105,6 +109,8 @@ One command, `pnpm klaviyo:setup`, creates everything in a new account and is sa
 You need Node 22 or newer and pnpm. You do **not** need a Klaviyo account: without a key, the app runs in demo mode with simulated people and shows each message it would send.
 
 ```bash
+git clone https://github.com/rushil-singh24/blocksave.git
+cd blocksave
 pnpm install
 pnpm run setup
 pnpm dev
@@ -117,7 +123,7 @@ To use a real Klaviyo account, follow [docs/klaviyo-setup.md](docs/klaviyo-setup
 ## Demo
 
 <!-- YOUR VIDEO LINK -->
-**[Try the live demo](https://blocksave-demo.onrender.com)**. It sends no email, and the people in it are simulated. The first visit can take a minute while the free server wakes up.
+**[Try the live demo](https://blocksave-demo.onrender.com)**. The first visit can take a minute while the free server wakes up.
 
 The live demo gives every visitor their own copy of the sample data and never sends an email. **Take the guided tour** on the home page walks through these steps:
 
