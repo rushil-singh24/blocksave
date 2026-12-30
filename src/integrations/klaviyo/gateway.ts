@@ -110,8 +110,15 @@ export function klaviyoGateway(client: KlaviyoClient, allowlist: readonly string
   }
 
   /** The list decides what happens: at once, or after a double opt-in email. */
-  const addTo = async (listName: string, person: Person, email: string) => {
+  /** Newest first. Two profiles can share an email when their ids differ. */
+  const profilesWith = async (email: string) => (await call(() => client.profiles.getProfiles({
+    filter: `equals(email,${JSON.stringify(email)})`, additionalFieldsProfile: ['subscriptions'], fieldsProfile: ['external_id'], sort: '-created',
+  }))).body.data
+  const addTo = async (listName: string, person: Person, email: string, known: Awaited<ReturnType<typeof profilesWith>>) => {
     const list = await listId(listName)
+    // Someone Klaviyo already knows under another id keeps that profile. Otherwise our id would start a second one.
+    const theirs = known.some((p) => p.attributes.externalId === person.id) ? undefined : known[0]?.id
+    if (theirs) await call(() => client.profiles.updateProfile(theirs, { data: { type: 'profile', id: theirs, attributes: { externalId: person.id } } }))
     // The subscribe call cannot carry our id or neighborhood, so the profile is saved first.
     await call(() => client.profiles.createOrUpdateProfile({ data: { type: 'profile', attributes: profileFor(person) } }))
     await call(() => client.profiles.bulkSubscribeProfiles({
@@ -169,13 +176,13 @@ export function klaviyoGateway(client: KlaviyoClient, allowlist: readonly string
     async subscribe(person) {
       guard(person)
       if (!person.email || person.isSimulated) return
-      const { body } = await call(() => client.profiles.getProfiles({ filter: `equals(email,${JSON.stringify(person.email)})`, additionalFieldsProfile: ['subscriptions'], fieldsProfile: ['external_id'] }))
-      if (body.data.some((p) => hasOptedOut(p.attributes.subscriptions?.email?.marketing))) throw new OptedOut()
-      await addTo(LIST_NAME, person, person.email)
+      const known = await profilesWith(person.email)
+      if (known.some((p) => hasOptedOut(p.attributes.subscriptions?.email?.marketing))) throw new OptedOut()
+      await addTo(LIST_NAME, person, person.email, known)
     },
     async askToConfirm(person) {
       guard(person)
-      if (person.email && !person.isSimulated) await addTo(CONFIRM_LIST_NAME, person, person.email)
+      if (person.email && !person.isSimulated) await addTo(CONFIRM_LIST_NAME, person, person.email, await profilesWith(person.email))
     },
     async unsubscribe(person) {
       if (!person.email || person.isSimulated) return

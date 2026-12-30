@@ -15,8 +15,9 @@ function fakeClient() {
   const createOrUpdateProfile = vi.fn(async (...args: unknown[]) => ({ args }))
   const bulkUnsubscribeProfiles = vi.fn(async (...args: unknown[]) => ({ args }))
   const getProfiles = vi.fn(async (): Promise<unknown> => ({ body: { data: [], links: {} } }))
-  const client = { events: { createEvent }, profiles: { getProfiles, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }, lists: { getLists: async ({ filter }: { filter: string }) => ({ body: { data: [{ id: filter.includes('confirm') ? 'L2' : 'L1' }] } }) } }
-  return { client: client as unknown as KlaviyoClient, getProfiles, createEvent, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }
+  const updateProfile = vi.fn(async (...args: unknown[]) => ({ args }))
+  const client = { events: { createEvent }, profiles: { getProfiles, updateProfile, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }, lists: { getLists: async ({ filter }: { filter: string }) => ({ body: { data: [{ id: filter.includes('confirm') ? 'L2' : 'L1' }] } }) } }
+  return { client: client as unknown as KlaviyoClient, getProfiles, updateProfile, createEvent, bulkSubscribeProfiles, bulkUnsubscribeProfiles, createOrUpdateProfile }
 }
 
 describe('who can be emailed', () => {
@@ -50,6 +51,27 @@ describe('who can be emailed', () => {
     expect(f.bulkUnsubscribeProfiles).not.toHaveBeenCalled()
     await gateway.unsubscribe(person())
     expect(JSON.stringify(f.bulkUnsubscribeProfiles.mock.calls)).toMatch(/"email":"dev@allowed.org".*"UNSUBSCRIBED".*"id":"L1"/)
+  })
+})
+
+describe('someone Klaviyo already knows by email', () => {
+  const known = (...externalIds: (string | null)[]) => ({ body: { data: externalIds.map((externalId, i) => ({ id: `p${i}`, attributes: { externalId } })), links: {} } })
+  it('keeps their profile, instead of getting a second one', async () => {
+    for (const ask of ['subscribe', 'askToConfirm'] as const) {
+      const f = fakeClient()
+      f.getProfiles.mockResolvedValue(known('before-a-reset', null))
+      await klaviyoGateway(f.client, ['dev@allowed.org'])[ask](person())
+      expect(f.updateProfile.mock.calls).toEqual([['p0', { data: { type: 'profile', id: 'p0', attributes: { externalId: person().id } } }]])
+      expect(f.updateProfile.mock.invocationCallOrder[0]).toBeLessThan(f.createOrUpdateProfile.mock.invocationCallOrder[0]!)
+    }
+  })
+  it('changes nothing when one of their profiles is already ours, or there is none', async () => {
+    for (const found of [known('before-a-reset', person().id), known()]) {
+      const f = fakeClient()
+      f.getProfiles.mockResolvedValue(found)
+      await klaviyoGateway(f.client, ['dev@allowed.org']).subscribe(person())
+      expect([f.updateProfile, f.bulkSubscribeProfiles].map((m) => m.mock.calls.length)).toEqual([0, 1])
+    }
   })
 })
 
