@@ -10,7 +10,9 @@ Built by one person for the Klaviyo Winter 2027 Hackathon.
 
 ## Problem Statement
 
-<!-- YOUR STORY: two or three sentences on why you care about this problem. -->
+When I was younger, a friend and I ran a snow plowing and lawn mowing business. We had a "referral" system: customers got a discount if they told a friend to hire us too. Thinking about it again at a larger scale, I saw a gap. Businesses could save time and money by doing jobs in the same area, and neighbors could promote good businesses to the people they know. That is how BlockSave came to be.
+
+Small home service crews lose hours of paid work driving between scattered jobs, while neighbors on the same street each pay full price for the same service. The fix isn't working longer hours or cutting pay. It is better timing and coordination, which big companies have software for and smaller ones usually don't. I wanted to build something that gives small crews an equal opportunity and fuller days of work, and passes the savings on to the neighborhood. Building on Klaviyo was key to bringing the idea to life.
 
 A gutter cleaner drives 27 minutes to clean one house, then 27 minutes back. The neighbors need the same work, but nobody tells them the crew is coming. The business pays for the drive, and the homeowner pays for it in the price.
 
