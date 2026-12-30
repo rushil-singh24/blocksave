@@ -95,7 +95,7 @@ Everything goes through the official Node SDK (`klaviyo-api`).
 
 One command, `pnpm klaviyo:setup`, creates everything in a new account and is safe to run again.
 
-<!-- YOUR SCREENSHOT: a homeowner's activity in Klaviyo -->
+![One homeowner's profile in Klaviyo: subscribed, with the alert, the click, the join, two price drops, the confirmation and the finished job in order](docs/images/klaviyo-profile.png)
 
 | Email | When it is sent |
 |---|---|
