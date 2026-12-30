@@ -6,7 +6,7 @@ BlockSave starts from a job a home service business already has. It works out wh
 
 Built by one person for the Klaviyo Winter 2027 Hackathon.
 
-<!-- YOUR SCREENSHOT: Maria's calendar and map -->
+![Maria's calendar with one job booked, beside a map of nearby neighborhoods numbered from best to worst day](docs/images/calendar.png)
 
 ## Problem Statement
 
@@ -30,7 +30,7 @@ Grouping nearby jobs is not a new idea, and neither is a group discount. Three p
 4. **Join.** Each neighbor sees the price now and the price if more homes join. When the price drops, it drops for everyone, including Maria's first customer.
 5. **Learn.** Clicks, views and joins come back from Klaviyo and change which neighborhoods rank highest for her next day.
 
-<!-- YOUR SCREENSHOT: the block page a homeowner sees -->
+<img src="docs/images/block-page.png" width="320" alt="The block page on a phone: the price now is $189, and $146 if you join. The price drops as more homes join.">
 
 ### How the price is worked out
 
@@ -40,11 +40,11 @@ One trip saves the crew driving and setup time. BlockSave turns those minutes in
 |---|---|
 | 1 | $189 |
 | 2 | $146 |
-| 3 to 4 | $131 |
-| 5 to 7 | $121 |
-| 8 | $116 |
+| 3 to 4 | $132 |
+| 5 to 7 | $123 |
+| 8 | $118 |
 
-These are the example prices for Maria's shop. She can change any of them, but a price can never rise as homes join.
+These are the prices for the block in this README, which covers Sherbrook Street and Minnesota Street. Maria can change any of them, but a price can never rise as homes join.
 
 ### How neighborhoods are ranked
 
