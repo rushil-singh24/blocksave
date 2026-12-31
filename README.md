@@ -130,7 +130,8 @@ To use a real Klaviyo account, follow [docs/klaviyo-setup.md](docs/klaviyo-setup
 
 ## Demo
 
-<!-- YOUR VIDEO LINK -->
+**[Watch the demo video](https://youtu.be/tRWw_NMk1F0)** (5 minutes).
+
 **[Try the live demo](https://blocksave-demo.onrender.com)**. The first visit can take a minute while the free server wakes up.
 
 The live demo gives every visitor their own copy of the sample data and never sends an email. **Take the guided tour** on the home page walks through these steps:
